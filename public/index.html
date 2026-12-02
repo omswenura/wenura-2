@@ -13,7 +13,7 @@
 </head>
 <body>
   <a class="skip-link" href="#screen">Skip to main content</a>
-  <aside class="sidebar">
+  <aside class="sidebar" hidden>
     <a class="brand" href="./"><span class="brand-mark">W</span><span>Wenura<small>Purchasing control</small></span></a>
     <nav>
       <button data-view="dashboard" class="nav-button">▦ <span>Overview</span></button>
@@ -28,17 +28,60 @@
       <button data-template="temperedglass" class="nav-button">◇ <span>Tempered Glass workflow</span></button>
       <button data-view="references" class="nav-button">◇ <span>Master reference</span></button>
     </nav>
-    <div class="sidebar-note"><b>Device storage</b><small>Records are saved in this browser.</small></div>
+    <div class="sidebar-note"><b>Private workspace</b><small>Purchase orders sync through your account.</small></div>
   </aside>
   <main>
-    <header><span>OMS · EXPERT · ONESAM · HOTTU</span><span class="status-dot">● Operational workspace</span></header>
+    <header><span>OMS · EXPERT · ONESAM · HOTTU</span><span class="status-dot">Private workspace</span></header>
+    <section id="workspaceControls" class="panel workspace-controls" aria-label="Workspace status">
+      <p id="workspaceStatus" role="status" aria-live="polite">Opening workspace…</p>
+      <button type="button" class="secondary" id="retrySync" hidden>Sync now</button>
+      <button type="button" class="secondary" id="connectDrive" hidden>Connect private Google Drive</button>
+      <button type="button" class="secondary" id="discardSync" hidden>Discard blocked change</button>
+      <button type="button" class="secondary" id="trustDevice" hidden>Enable offline access</button>
+      <button type="button" class="secondary" id="reconnect" hidden>Sign in to sync</button>
+      <button type="button" class="secondary" id="signOut" hidden>Sign out</button>
+    </section>
+    <dialog id="trustDialog">
+      <form id="trustForm">
+        <h2>Trusted-device access</h2>
+        <p>Use only on a device you control. Use a separate offline passphrase of at least 12 characters.</p>
+        <label>Offline passphrase<input type="password" name="passphrase" minlength="12" autocomplete="off" required></label>
+        <button class="primary">Continue</button>
+        <button type="button" class="secondary" id="cancelTrust">Cancel</button>
+      </form>
+    </dialog>
+    <section id="workspaceAccess" class="panel workspace-access" aria-labelledby="signInTitle">
+      <h1 id="signInTitle">Sign in to Wenura</h1>
+      <form id="workspaceLogin">
+        <label>Email<input type="email" name="email" autocomplete="username" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <button class="primary">Sign in</button>
+      </form>
+      <details id="unlockDevice" hidden>
+        <summary>Unlock trusted-device access</summary>
+        <form id="offlineUnlock">
+          <label>Offline passphrase<input id="offlinePassphrase" type="password" required></label>
+          <button class="secondary">Unlock</button>
+        </form>
+      </details>
+      <button type="button" class="secondary" id="forgetDevice" hidden>Remove offline data from this device</button>
+    </section>
+    <div id="workspaceApp" hidden>
     <section class="record-banner"><div><strong id="recordTitle">Purchasing control centre</strong><small id="recordMeta">Approved workflows and operational references</small></div><button class="new-small" data-action="new">＋ New PO</button></section>
     <div id="screen" tabindex="-1"></div>
     <footer>Workflow definitions are approved references. Purchase-order progress requires your confirmation.</footer>
+    </div>
   </main>
   <!-- Revisioned URLs help browsers load current workflow code after deployment. -->
-  <script src="workflow.js?v=20261127-1"></script>
-  <script src="app.js?v=20261127-1"></script>
-  <script src="pwa.js?v=20261127-1"></script>
+  <script src="workflow.js"></script>
+  <script src="workspace-config.js"></script>
+  <script src="spark-catalogue.js"></script>
+  <script src="private-drive.js"></script>
+  <script src="spark-workspace.js"></script>
+  <script src="offline-vault.js"></script>
+  <script src="workspace-api.js"></script>
+  <script src="workspace.js"></script>
+  <script src="app.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

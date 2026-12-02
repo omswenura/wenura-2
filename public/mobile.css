@@ -1,4 +1,21 @@
 [hidden]{display:none!important}
+@media (width > 950px) {
+  .sidebar {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
+.workspace-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0;padding:12px}
+.workspace-controls p{flex:1 1 200px;margin:0;overflow-wrap:anywhere}
+.workflow-actions{display:flex;justify-content:flex-end;margin:12px 0}
+.workspace-access{max-width:430px;margin:16px 0;padding:24px}
+.workspace-access form,#trustForm{display:grid;gap:12px;margin:12px 0}
+.workspace-access label,#trustForm label{display:grid;gap:6px}
+.workspace-access input,#trustForm input{width:100%;font-size:16px;padding:10px}
+.workspace-access details{margin:16px 0}
+#trustDialog{max-width:min(430px,calc(100vw - 32px));border:1px solid var(--border);border-radius:10px;padding:20px}
+#trustDialog::backdrop{background:#132a25aa}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
 body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 h1,.stats strong{font-family:inherit}

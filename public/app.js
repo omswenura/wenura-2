@@ -1,38 +1,30 @@
-const KEY='purchasing-workspace-v2';
-const $=id=>document.getElementById(id);
-const blank=()=>({records:[],active:null,view:'dashboard'});
-let state=blank();
-try{state={...state,...JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('purchasing-workspace-v1')||'null')}}catch{}
-const save=()=>localStorage.setItem(KEY,JSON.stringify(state));
-const esc=value=>String(value??'').replace(/[&<>'"]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
-const current=()=>state.records.find(record=>record.id===state.active)||null;
-const template=id=>Workflow.templates[id];
-const PO_PREFIX={charger:'CHG',cable:'CBL',tws:'TWS',neckband:'NKB',powerbank:'PWB',wiredheadset:'WHS',battery:'BAT',backcoverglass:'BCV',temperedglass:'TGL'};
-function nextPo(templateId){
-  const prefix=PO_PREFIX[templateId];
-  if(!prefix)throw new Error('Unknown product category');
-  const year=new Date().getFullYear(),base=`${prefix}-${year}-`;
-  const existing=state.records.reduce((max,record)=>{const po=String(record.po||'').toUpperCase();const suffix=po.startsWith(base)?po.slice(base.length):'';return /^\d+$/.test(suffix)?Math.max(max,Number(suffix)):max;},0);
-  const sequence=Math.max(existing,Number(state.poSequences?.[base])||0)+1;
-  return {number:`${base}${String(sequence).padStart(4,'0')}`,base,sequence};
+const $ = id => document.getElementById(id);
+const state = { records: [], active: null, view: 'dashboard' };
+const esc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
+const current = () => state.records.find(record => record.id === state.active) || null;
+const template = id => Workflow.templates[id];
+
+function progress(record) {
+  const flow = record.workflow || template(record.template);
+  const done = flow.steps.filter(step => record.done[step.id]).length;
+  return { flow, done, next: flow.steps.find(step => !record.done[step.id]) };
 }
-function generatePo(templateId){
-  const next=nextPo(templateId);
-  state.poSequences=state.poSequences||{};
-  state.poSequences[next.base]=next.sequence;
-  return next.number;
+
+function documentPanel(record) {
+  const types = record.workflow.document_types;
+  const queued = Workspace.queued(record.id).filter(item => item.kind === 'document');
+  const attachments = (record.attachments || []).map(file => `<li><strong>${esc(types[file.category] || file.category)}</strong> · ${esc(file.original_name)}
+    <button type="button" class="secondary" data-document-download="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Download</button>
+    <button type="button" class="secondary" data-document-remove="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Remove</button></li>`);
+  const pending = queued.map(item => `<li>${esc(item.command.name)} · Pending sync</li>`);
+  return `<section class="panel document-panel"><h2>Product documents</h2>
+    <p>Private documents · Maximum 10 MiB per file</p>
+    <label for="documentType">Document type</label>
+    <select id="documentType">${Object.entries(types).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select>
+    <label for="documentFiles">Choose files</label><input id="documentFiles" type="file" multiple>
+    <button type="button" class="primary" data-action="upload-documents" ${Workspace.canQueue ? '' : 'disabled'}>${Workspace.connected ? 'Upload files' : 'Queue files'}</button>
+    <ul>${[...attachments, ...pending].join('')}</ul></section>`;
 }
-function createDraft(templateId){
-  const record={id:crypto.randomUUID(),template:templateId,name:'',po:generatePo(templateId),brand:'OMS',supplier:'',unitPrice:'',currency:'USD',moq:'',manufacturingCountry:'',destination:'Sri Lanka',quantity:'',deadline:'',blocker:'',done:{}};
-  state.records.push(record);state.active=record.id;save();return record;
-}
-function progress(record){const flow=template(record.template),done=flow.steps.filter(step=>record.done?.[step.id]).length;return{flow,done,next:flow.steps.find(step=>!record.done?.[step.id])};}
-const DOCUMENT_TYPES=[['invoice','Invoice'],['packing-list','Packing List'],['packing-design','Packing Design'],['photos','Product photos'],['ce','CE'],['ukca','UKCA'],['rohs','RoHS'],['fcc','FCC'],['mfi','Apple MFi'],['trcsl','TRCSL Approval'],['sls','SLS Mark'],['other','Other certification']];
-function documentTypes(record){return ['tws','neckband'].includes(record.template)?[...DOCUMENT_TYPES,['tdra-certificate','TDRA Approval Certificate'],['tdra-qr','TDRA QR code']]:DOCUMENT_TYPES;}
-function openDocuments(){return new Promise((resolve,reject)=>{const request=indexedDB.open('wenura-product-documents',1);request.onupgradeneeded=()=>{const store=request.result.createObjectStore('files',{keyPath:'id'});store.createIndex('recordId','recordId');};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('Document storage is blocked by another tab.'));});}
-async function documentTransaction(mode,callback){const db=await openDocuments();try{return await new Promise((resolve,reject)=>{const tx=db.transaction('files',mode),store=tx.objectStore('files');let result;try{result=callback(store);}catch(error){tx.abort();reject(error);return;}tx.oncomplete=()=>resolve(result?.result);tx.onerror=()=>reject(tx.error||new Error('Document storage failed.'));tx.onabort=()=>reject(tx.error||new Error('Document storage was interrupted.'));});}finally{db.close();}}
-function documentPanel(record){return `<section class="panel document-panel"><h2>Product documents</h2><p>Files are stored only in this browser on this device. Keep separate copies; clearing browser data removes them. Maximum 10 MB per file.</p><label for="documentType">Document type</label><select id="documentType">${documentTypes(record).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select><label for="documentFiles">Choose files</label><input id="documentFiles" type="file" multiple><button type="button" class="primary" data-action="upload-documents">Upload files</button><p id="documentMessage" role="status"></p><div id="documentList"><p>Loading documents…</p></div></section>`;}
-async function refreshDocuments(record){const container=$('documentList');if(!container)return;try{const files=await documentTransaction('readonly',store=>store.index('recordId').getAll(record.id));if($('documentList')!==container||current()?.id!==record.id)return;const labels=Object.fromEntries(documentTypes(record));container.innerHTML=files.length?`<ul>${files.map(file=>`<li><span><strong>${esc(labels[file.category]||file.category)}</strong> · ${esc(file.name)} (${(file.size/1024/1024).toFixed(2)} MB)</span> <button type="button" class="secondary" data-document-download="${esc(file.id)}">Download</button> <button type="button" class="secondary" data-document-remove="${esc(file.id)}">Remove</button></li>`).join('')}</ul>`:'<p>No documents uploaded yet.</p>';}catch(error){if($('documentList')===container)container.textContent=`Unable to load documents: ${error.message}`;}}
 function selectField(record,name,label,options){
   return `<label>${label}<select name="${name}"><option value="">Select…</option>${options.map(option=>`<option ${record?.[name]===option?'selected':''}>${option}</option>`).join('')}</select></label>`;
 }
@@ -144,31 +136,23 @@ function setHeader(){
   $('recordTitle').textContent=record?(record.name||`New ${template(record.template).title} record`):'Purchasing control centre';
   $('recordMeta').textContent=record?`${record.po||'PO not assigned'} · ${record.brand} · ${record.supplier||'Supplier not recorded'}`:'Approved workflows and operational references';
 }
-function dashboardLegacy(){
-  const records=state.records, blockers=records.filter(record=>record.blocker);
-  $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Every product. Every required step.</h1><p>Start a record, add its confirmed details, then mark the exact approved workflow.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
-  <section class="metric-grid"><article><span>ACTIVE PURCHASE ORDERS</span><strong>${records.length}</strong><small>Only records you create appear here</small></article><article><span>BLOCKERS RECORDED</span><strong>${blockers.length}</strong><small>Only confirmed issues are counted</small></article><article><span>APPROVED WORKFLOWS</span><strong>3</strong><small>Charger · Cable · TWS / OWS</small></article><article><span>WARRANTY STICKERS</span><strong>4%</strong><small>1F134 WARRANTY STICKERS</small></article></section>
-  <section class="split"><div class="panel"><div class="panel-head"><div><h2>Purchase order status</h2><p>Nothing is complete until you mark it.</p></div><button class="ghost" data-action="setup">Set up record</button></div>${records.length?`<div class="records">${records.map(record=>{const item=progress(record);return `<button class="record" data-open="${record.id}"><span class="record-dot"></span><span><strong>${esc(record.name||'New product record')}</strong><small>${esc(record.po||'PO not assigned')} · ${esc(item.flow.title)}</small></span><b>${item.done}/${item.flow.steps.length}</b><em>${esc(item.next?.label||'All steps marked')}</em></button>`}).join('')}</div>`:`<div class="empty"><b>No purchase orders set up</b><p>Choose a workflow below, then enter the product and supplier details.</p></div>`}</div><aside class="panel reference-card"><span class="eyebrow">HOW IT WORKS</span><h2>Set up first. Mark with confidence.</h2><p>Each set-up record keeps its own supplier, PO, deadline, blockers and workflow marks.</p><button class="link-button" data-view="references">View operating references →</button></aside></section>
-  <section class="workflow-cards"><h2>Set up an approved workflow</h2>${Object.entries(Workflow.templates).map(([id,flow])=>`<button class="workflow-card" data-setup="${id}"><span>${id==='charger'?'01':id==='cable'?'02':'03'}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>`;
-}
-// The overview is a clean entry point; individual records are opened from the
-// corresponding workflow setup rather than displayed as an unfiltered list.
 function dashboard(){
   const flows=Object.entries(Workflow.templates);
   $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
-  <section class="panel history-search"><h2>Search previously produced products</h2><p>Search records marked as previously produced on this browser. Matching records appear side by side for comparison.</p><label for="historyQuery">Product or model name</label><input id="historyQuery" type="search" placeholder="Enter a product or model name" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Enter a product name to search production history.</p></div>${state.records.length?`<label for="historyRecord">Open an existing record to update its production status</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
+  <section class="panel history-search"><h2>Search previously produced products</h2><p>Search purchase orders marked as previously produced. Matching records appear side by side for comparison.</p><label for="historyQuery">Product or model name</label><input id="historyQuery" type="search" placeholder="Enter a product or model name" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Enter a product name to search production history.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
   <aside class="panel reference-card overview-reference"><span class="eyebrow">MASTER REFERENCE</span><h2>Packaging, stickers, payment and cargo controls</h2><p>Use the master reference for standards that apply alongside the selected product workflow.</p><button class="link-button" data-view="references">View operating references →</button></aside>`;
 }
 function setup(templateId,record=null){
-  const flow=template(templateId);
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'EDIT RECORD':'SET UP WORKFLOW'}</span><h1>${flow.title}</h1><p>Enter what is known now. You can complete the details later.</p></div></section>
+  state.view = 'setup';
+  const flow=record?.workflow || template(templateId);
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter what is known now. You can complete the details later.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
   <form class="form-panel" id="setupForm"><div class="form-grid">
   <label>Workflow<select name="template" ${record?'disabled':''}>${Object.entries(Workflow.templates).map(([id,item])=>`<option value="${id}" ${(record?.template||templateId)===id?'selected':''}>${item.title} · ${item.steps.length} steps</option>`).join('')}</select>${record?`<input type="hidden" name="template" value="${esc(record.template)}">`:''}</label>
   <label>Product / model<input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
-  <label>PO number<input id="poPreview" value="${esc(record?.po||nextPo(templateId).number)}" readonly aria-describedby="poHelp"><small id="poHelp">${record?.po?'Assigned PO number.':'Proposed number; confirmed when you save the record.'}</small></label>
+  <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'Checking the next PO number…'}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Supplier<input name="supplier" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Supplier name"></label>
   <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice||'')}" placeholder="e.g. 4.50"></label>
@@ -180,24 +164,78 @@ function setup(templateId,record=null){
   <label>Packaging details<input name="packagingDetails" value="${esc(record?.packagingDetails||'')}" maxlength="160" placeholder="Format, materials or supplier"></label>
   <label>Deadline<input name="deadline" type="date" value="${esc(record?.deadline||'')}"></label>
   <label class="wide-field">Current blocker / issue<textarea name="blocker" maxlength="1000" placeholder="Leave blank when no issue is confirmed">${esc(record?.blocker||'')}</textarea></label>
-  <section class="spec-section wide-field"><div><span class="eyebrow">WORKFLOW-SPECIFIC DATA</span><h2>${flow.title} selections</h2><p>Select the known options and enter the confirmed details for this product.</p></div><div class="spec-grid">${technicalFields(templateId,record).join('')}</div></section>
-  </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Delete this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
+  <section class="spec-section wide-field"><div><span class="eyebrow">WORKFLOW-SPECIFIC DATA</span><h2>${flow.title} selections</h2><p>Select the known options and enter the confirmed details for this product.</p></div><div class="spec-grid" id="setupSpecifications">${technicalFields(templateId,record).join('')}</div></section>
+  </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
-  if(!record)form.elements.template.addEventListener('change',event=>{$('poPreview').value=nextPo(event.target.value).number;});
-  const productType=form.elements.spec_product_type,budConfiguration=form.elements.spec_tws_bud_configuration;
-  if(productType&&budConfiguration){
-    const updateBudField=()=>{const isTws=productType.value==='TWS';$('twsBudField').hidden=!isTws;budConfiguration.required=isTws;};
-    productType.addEventListener('change',updateBudField);updateBudField();
+  let previewRequest = 0;
+  async function updatePoPreview(category) {
+    const request = ++previewRequest;
+    const input = form.querySelector('#poPreview');
+    const help = form.querySelector('#poHelp');
+    input.value = '';
+    help.textContent = 'Checking the next PO number…';
+    try {
+      const number = await Workspace.previewPoNumber(category);
+      if (request !== previewRequest || !form.isConnected) return;
+      input.value = number;
+      help.textContent = 'Proposed number. Confirmed when you save.';
+    } catch {
+      if (request !== previewRequest || !form.isConnected) return;
+      input.placeholder = 'Assigned on save';
+      help.textContent = 'The preview is unavailable. Your PO number will be assigned when you save.';
+    }
   }
-  form.onsubmit=event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.target));const target=record||createDraft(values.template);const previousTemplate=target.template;if(record&&previousTemplate!==values.template){target.done={};target.po=generatePo(values.template);}else if(!target.po){target.po=generatePo(values.template);}Object.assign(target,values);state.active=target.id;save();setHeader();workflow(target);};
+  const feedback = document.createElement('p');
+  feedback.id = 'setupFeedback';
+  feedback.setAttribute('role', 'alert');
+  feedback.hidden = true;
+  form.querySelector('.form-actions').before(feedback);
+  const bindBudField = () => {
+    const productType = form.elements.spec_product_type, buds = form.elements.spec_tws_bud_configuration;
+    if (!productType || !buds) return;
+    const update = () => {
+      const isTws = productType.value === 'TWS';
+      $('twsBudField').hidden = !isTws;
+      buds.required = isTws;
+    };
+    productType.addEventListener('change', update);
+    update();
+  };
+  if (!record) form.elements.template.addEventListener('change', event => {
+    const category = event.target.value;
+    $('setupTitle').textContent = template(category).title;
+    $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
+    bindBudField();
+    void updatePoPreview(category);
+  });
+  bindBudField();
+  if (!record) void updatePoPreview(templateId);
+  form.onsubmit = event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const fields = WenuraAPI.fields(values);
+    feedback.hidden = true;
+    void Workspace.run(async () => {
+      const saved = await Workspace.command(record
+        ? { action: 'edit', po_id: record.id, expected_revision: record.revision, fields }
+        : { action: 'create', category: values.template, fields });
+      if (!saved) throw new Error('The purchase order could not be opened. Use Sync now to reload the workspace.');
+      await openOrder(saved);
+    }, message => {
+      feedback.textContent = message;
+      feedback.hidden = false;
+    });
+  };
 }
 function workflow(record){
-  const flow=template(record.template), item=progress(record);
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">PURCHASE ORDER WORKFLOW</span><h1>${flow.title}</h1><p>${esc(record.name||'New product record')} · ${esc(record.po||'PO not assigned')} · ${flow.steps.length} approved steps</p></div><button class="primary" data-action="edit">Edit details</button></section>
+  state.view = 'workflow';
+  const item=progress(record), flow=item.flow;
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">PURCHASE ORDER WORKFLOW</span><h1>${esc(flow.title)}</h1><p>${esc(record.name||'New product record')} · ${esc(record.po||'PO not assigned')} · ${flow.steps.length} approved steps</p></div><button class="primary" data-action="edit">Edit details</button></section>
   <section class="progress-summary"><strong>${item.done} / ${flow.steps.length}</strong><div><span style="width:${item.done/flow.steps.length*100}%"></span></div><small>${record.completed?`Product marked completed${record.completedAt?` on ${esc(new Date(record.completedAt).toLocaleDateString())}`:''}. ${flow.steps.length-item.done} task(s) remain unchecked.`:(item.next?`Next action: ${esc(item.next.label)}`:'All steps marked as complete. Confirm the product is finished below.')}</small></section>
   <section class="completion-panel"><div><strong>Status: ${record.completed?'Completed':'In progress'}</strong><p>${record.completed?'Unchecked tasks remain visible below.':'You can confirm completion even if some tasks remain unchecked.'}</p></div><button type="button" class="${record.completed?'secondary':'primary'}" data-action="${record.completed?'reopen-product':'complete-product'}">${record.completed?'Reopen product':'Mark product completed'}</button></section>
-  ${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${group.title}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${step.id}" ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
-  refreshDocuments(record);
+  <div class="workflow-actions"><button type="button" class="delete-record" data-action="delete-record">Remove workflow</button></div>
+  ${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${esc(group.title)}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
+
 }
 function references(){
   $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">MASTER REFERENCE</span><h1>Operating controls</h1><p>Universal controls support each product workflow; they do not replace approved step numbers.</p></div></section>
@@ -217,34 +255,167 @@ function searchHistory(query){
   const rows=[...fields,...specs.map(key=>[title(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
   output.innerHTML=`<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-document.body.addEventListener('input',event=>{if(event.target.id==='historyQuery')searchHistory(event.target.value);});
-document.body.addEventListener('click',async event=>{
-  const trigger=event.target.closest('[data-action],[data-view],[data-setup],[data-template],[data-open],[data-document-download],[data-document-remove]');if(!trigger)return;
-  if(trigger.dataset.documentDownload||trigger.dataset.documentRemove){const record=current();if(!record)return;try{const id=trigger.dataset.documentDownload||trigger.dataset.documentRemove;const file=await documentTransaction('readonly',store=>store.get(id));if(!file||file.recordId!==record.id)throw new Error('Document not found for this product.');if(trigger.dataset.documentDownload){const url=URL.createObjectURL(file.blob),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}else if(window.confirm(`Remove "${file.name}" from this product? This cannot be undone.`)){await documentTransaction('readwrite',store=>store.delete(id));await refreshDocuments(record);}}catch(error){window.alert(`Unable to access document: ${error.message}`);}return;}
-  if(trigger.dataset.action==='upload-documents'){const record=current(),input=$('documentFiles'),message=$('documentMessage');if(!record||!input)return;const files=Array.from(input.files),category=$('documentType').value;if(!files.length){message.textContent='Choose at least one file first.';return;}if(files.some(file=>file.size>10*1024*1024)){message.textContent='Each file must be 10 MB or smaller.';return;}trigger.disabled=true;try{await documentTransaction('readwrite',store=>{for(const file of files)store.add({id:crypto.randomUUID(),recordId:record.id,category,name:file.name,size:file.size,blob:file,uploadedAt:new Date().toISOString()});});if($('documentFiles')===input){input.value='';message.textContent=`Uploaded ${files.length} file(s) to this browser.`;await refreshDocuments(record);}}catch(error){if($('documentMessage')===message)message.textContent=`Upload failed: ${error.message}. Check available browser storage.`;}finally{trigger.disabled=false;}return;}
-  if(trigger.dataset.view){state.view=trigger.dataset.view;render();return;}
-  if(trigger.dataset.setup){setup(trigger.dataset.setup);return;}
-  if(trigger.dataset.template){setup(trigger.dataset.template);return;}
-  if(trigger.dataset.open){state.active=trigger.dataset.open;save();setHeader();workflow(current());return;}
-  if(trigger.dataset.action==='setup'||trigger.dataset.action==='new'){setup('charger');return;}
-  if(trigger.dataset.action==='complete-product'||trigger.dataset.action==='reopen-product'){
-    const record=current();if(!record)return;
-    if(trigger.dataset.action==='complete-product'){
-      const item=progress(record),remaining=item.flow.steps.length-item.done;
-      if(!window.confirm(`Mark "${record.name||'Unnamed product'}" (${record.po||'PO not assigned'}) as completed? ${remaining} task(s) remain unchecked and will stay visible.`))return;
-      record.completed=true;record.completedAt=new Date().toISOString();
-    }else{record.completed=false;record.completedAt='';}
-    save();workflow(record);return;
+
+function clearWorkspaceRecords() {
+  state.records = [];
+  state.active = null;
+  state.view = 'dashboard';
+  $('screen').replaceChildren();
+  setHeader();
+}
+
+function updateWorkspaceRecords(records) {
+  state.records = records;
+  if (state.view === 'setup') return;
+  if (state.view === 'workflow' && current()) {
+    // Refresh the workflow without discarding files the user is still selecting.
+    setHeader();
+    if (!$('documentFiles')?.files.length) workflow(current());
+    return;
   }
-  if(trigger.dataset.action==='delete-record'){
-    const record=current();if(!record)return;
-    if(!window.confirm(`Delete "${record.name||'Unnamed product'}" (${record.po||'PO not assigned'})? Its details, workflow progress and uploaded documents will be permanently removed from this browser.`))return;
-    try{await documentTransaction('readwrite',store=>{const cursor=store.index('recordId').openKeyCursor(IDBKeyRange.only(record.id));cursor.onsuccess=()=>{const row=cursor.result;if(row){store.delete(row.primaryKey);row.continue();}};});}catch(error){window.alert(`Record was not deleted because its documents could not be removed: ${error.message}`);return;}
-    const match=String(record.po||'').toUpperCase().match(/^([A-Z]+-\d{4}-)(\d+)$/);
-    if(match){state.poSequences=state.poSequences||{};state.poSequences[match[1]]=Math.max(Number(state.poSequences[match[1]])||0,Number(match[2]));}
-    state.records=state.records.filter(item=>item.id!==record.id);state.active=null;state.view='dashboard';save();render();return;
+  if (state.view === 'workflow') state.view = 'dashboard';
+  const query = $('historyQuery')?.value;
+  const restoreFocus = document.activeElement?.id === 'historyQuery';
+  render();
+  if (query && $('historyQuery')) {
+    $('historyQuery').value = query;
+    searchHistory(query);
   }
-  if(trigger.dataset.action==='edit'){setup(current().template,current());}
+  if (restoreFocus) $('historyQuery')?.focus();
+}
+
+async function openOrder(record) {
+  state.active = record.id;
+  state.view = 'workflow';
+  setHeader();
+  workflow(record);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  await Workspace.remember(record);
+}
+
+async function openOrderDetails(record) {
+  state.active = record.id;
+  setHeader();
+  setup(record.template, record);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  await Workspace.remember(record);
+}
+
+async function queueDocuments(record) {
+  const input = $('documentFiles');
+  const files = [...input.files];
+  if (!files.length) throw new Error('Choose at least one file.');
+  if (files.some(file => file.size > 10485760 || file.name.length > 255)) {
+    throw new Error('Use filenames up to 255 characters and files up to 10 MiB.');
+  }
+  if (Workspace.queuedDocumentBytes + files.reduce((total, file) => total + file.size, 0) > 41943040) {
+    throw new Error('The document queue holds up to 40 MiB. Sync queued files before adding more.');
+  }
+  const category = $('documentType').value;
+  const items = [];
+  for (const file of files) {
+    items.push({
+      kind: 'document', id: crypto.randomUUID(), finishId: crypto.randomUUID(),
+      command: { action: 'reserve_attachment', po_id: record.id, category, name: file.name, size: file.size },
+      bytes: await WenuraVault.encodeFile(file), type: file.type || 'application/octet-stream'
+    });
+  }
+  await Workspace.enqueue(items, () => { input.value = ''; });
+}
+
+async function manageDocument(record, trigger) {
+  const id = trigger.dataset.documentDownload || trigger.dataset.documentRemove;
+  const file = record.attachments.find(attachment => attachment.id === id);
+  if (!file) return;
+  if (trigger.dataset.documentDownload) {
+    const blob = await Workspace.download(file.object_key);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.original_name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } else if (window.confirm(`Remove "${file.original_name}" from this purchase order?`)) {
+    await Workspace.command({ action: 'remove_attachment', po_id: record.id, attachment_id: file.id });
+  }
+}
+
+document.body.addEventListener('input', event => {
+  if (event.target.id === 'historyQuery') searchHistory(event.target.value);
 });
-document.body.addEventListener('change',event=>{if(event.target.id==='historyRecord'){const record=state.records.find(item=>item.id===event.target.value);if(record){state.active=record.id;save();setHeader();setup(record.template,record);}return;}if(event.target.closest('.packaging-selections')&&event.target.name.startsWith('packaging_')){const record=current();if(record){record[event.target.name]=event.target.value;save();}return;}if(!event.target.matches('[data-step]'))return;const record=current();if(!record)return;record.done[event.target.dataset.step]=event.target.checked;save();workflow(record);});
-render();
+
+document.body.addEventListener('click', event => {
+  const trigger = event.target.closest('#workspaceApp button, .sidebar button');
+  if (!trigger || Workspace.busy) return;
+  const { action, view, template: category, setup: newCategory, open } = trigger.dataset;
+  const record = current();
+  if (view) {
+    state.active = null;
+    state.view = view;
+    render();
+  } else if (open) {
+    const selected = state.records.find(item => item.id === open);
+    if (selected) void Workspace.run(() => openOrderDetails(selected));
+  } else if (record && action === 'open-workflow') {
+    void Workspace.run(() => openOrder(record));
+  } else if (category || newCategory || action === 'setup' || action === 'new' || action === 'edit') {
+    if (Workspace.connected) setup(category || newCategory || (action === 'edit' ? record.template : 'charger'), action === 'edit' ? record : null);
+    else void Workspace.run(() => { throw new Error('Connect to the internet to create or edit purchase order details.'); });
+  } else if (record && action === 'upload-documents') {
+    void Workspace.run(() => queueDocuments(record));
+  } else if (record && (trigger.dataset.documentDownload || trigger.dataset.documentRemove)) {
+    void Workspace.run(() => manageDocument(record, trigger));
+  } else if (record && ['complete-product', 'reopen-product', 'delete-record'].includes(action)) {
+    const targetAction = action === 'complete-product' ? 'complete' : action === 'reopen-product' ? 'reopen' : 'archive';
+    const remaining = progress(record).flow.steps.length - progress(record).done;
+    if (targetAction === 'complete' && !window.confirm(`Mark this product completed? ${remaining} unchecked steps will stay visible.`)) return;
+    if (targetAction === 'archive') {
+      if (Workspace.queued(record.id).length) {
+        void Workspace.run(() => { throw new Error('Sync the pending workflow changes and files before removing this workflow.'); });
+        return;
+      }
+      if (!Workspace.connected) {
+        void Workspace.run(() => { throw new Error('Connect to the internet to remove this workflow.'); });
+        return;
+      }
+      if (!window.confirm(`Remove workflow ${record.po} from the active workspace? The order, progress, and documents will be archived.`)) return;
+    }
+    void Workspace.run(async () => {
+      await Workspace.command({ action: targetAction, po_id: record.id, expected_revision: record.revision,
+        ...(targetAction === 'complete' ? { confirmed: true } : {}) });
+      if (targetAction === 'archive') {
+        state.active = null;
+        state.view = 'dashboard';
+        render();
+      }
+    });
+  }
+});
+
+document.body.addEventListener('change', event => {
+  const field = event.target;
+  if (field.id === 'historyRecord') {
+    const record = state.records.find(item => item.id === field.value);
+    if (record) void Workspace.run(() => openOrderDetails(record));
+    return;
+  }
+  const record = current();
+  if (!record) return;
+  if (field.matches('[data-step]')) {
+    const step = field.dataset.step;
+    const expected = Boolean(record.done[step]);
+    const marked = field.checked;
+    field.checked = expected;
+    void Workspace.run(() => Workspace.enqueue([{
+      kind: 'step', id: crypto.randomUUID(),
+      command: { action: 'set_step', po_id: record.id, step_id: step, marked, expected_marked: expected }
+    }]));
+  } else if (field.closest('.packaging-selections') && field.name.startsWith('packaging_')) {
+    const value = field.value;
+    field.value = record[field.name] || '';
+    void Workspace.run(() => Workspace.command({ action: 'edit', po_id: record.id,
+      expected_revision: record.revision, fields: { packaging: { [field.name]: value } } }));
+  }
+});
+
+void Workspace.start();
