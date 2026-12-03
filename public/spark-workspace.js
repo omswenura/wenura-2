@@ -172,7 +172,7 @@
               po.series_revision ? list(seriesPath(po.id, po.series_revision)) : []
             ]);
             const series_items = itemRows.sort((a, b) => a.position - b.position)
-              .map(({ position, ...item }) => item);
+              .map(({ position, ...item }) => ({ ...item, item_id: root.WenuraSeries.itemId(item, po.series_revision, position) }));
             return record({ ...po, workflow: { ...root.Workflow.templates[po.category], ...flow, category: po.category },
               series_items, attachments: files.filter(file => file.status === 'ready') });
           }));
@@ -183,19 +183,24 @@
       download: key => drive.download(key),
       async submit(item) {
         if (item.kind === 'step') return mutate(item.id, item.command);
-        const { po_id: po, category, name: original_name, size: byte_size } = item.command;
+        const { po_id: po, category, name: original_name, size: byte_size, series_item } = item.command;
         const path = attachmentPath(po, item.id);
         let saved = await get(path);
         if (!saved.data) {
           const object_key = await drive.reserve();
           try {
-            await commit([write(path, { id: item.id, category, original_name, byte_size, object_key, status: 'pending' })]);
+            await commit([write(path, { id: item.id, category, original_name, byte_size, object_key, status: 'pending',
+              ...(series_item ? { series_item } : {}) })]);
           } catch (cause) {
             if (!['ALREADY_EXISTS','FAILED_PRECONDITION'].includes(cause.code)) throw cause;
           }
           saved = await get(path);
         }
-        if (!saved.data || saved.data.status === 'removed' || saved.data.original_name !== original_name ||
+        const reservedTarget = saved.data?.series_item;
+        const matchesTarget = series_item
+          ? ['ref', 'revision', 'position', 'model'].every(key => reservedTarget?.[key] === series_item[key])
+          : !reservedTarget;
+        if (!saved.data || saved.data.status === 'removed' || !matchesTarget || saved.data.original_name !== original_name ||
           saved.data.byte_size !== byte_size || saved.data.category !== category) throw error('Document reservation conflict.', 'ABORTED');
         if (saved.data.status !== 'ready') {
           const blob = root.WenuraVault.decodeFile(item.bytes, item.type);

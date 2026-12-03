@@ -5,6 +5,8 @@
 .series-copy{display:flex;align-items:center;gap:8px;min-height:28px}
 .series-copy input{width:auto;margin:0;accent-color:var(--green)}
 .sticker-estimate{display:block;margin-top:6px;color:var(--green);font-size:12px;font-weight:700}
+.document-group{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.document-group h3{margin:0;font-size:14px}
 .series-item{margin:0 0 12px}
 .series-item>button{margin-top:12px}
 .series-summary{margin:0 0 16px;padding:16px}

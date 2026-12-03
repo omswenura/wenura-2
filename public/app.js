@@ -32,8 +32,8 @@ function progress(record) {
   return { flow, done, next: flow.steps.find(step => !record.done[step.id]) };
 }
 
-function seriesItemRow(item = {}) {
-  return `<fieldset class="series-item"><legend>Series item</legend><div class="spec-grid">
+function seriesItemRow(item = {}, itemId = crypto.randomUUID()) {
+  return `<fieldset class="series-item" data-item-id="${esc(itemId)}"><legend>Series item</legend><div class="spec-grid">
     <label>Model name / number<input data-item-field="model" maxlength="120" required value="${esc(item.model)}"></label>
     <label>SKU / product code<input data-item-field="sku" maxlength="80" value="${esc(item.sku)}"></label>
     <label>Colour / finish<input data-item-field="colour" maxlength="80" value="${esc(item.colour)}"></label>
@@ -88,13 +88,14 @@ function bindSeriesForm(form, category, record) {
     nameLabel.textContent = isSeries ? 'Series name' : 'Product / model';
     form.elements.name.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. 65W USB-C charger';
   }
-  function add(item) {
-    list.insertAdjacentHTML('beforeend', seriesItemRow(item));
+  function add(item, id) {
+    list.insertAdjacentHTML('beforeend', seriesItemRow(item, id));
     updateRows();
     fillSharedDetails();
   }
   const items = record?.series_items || [];
-  for (const item of items.length ? items : [{}, {}]) add(item);
+  if (items.length) items.forEach((item, index) => add(item, WenuraSeries.itemId(item, record.series_revision, index)));
+  else { add(); add(); }
   mode.addEventListener('change', () => update(selectedCategory));
   copyDetails.addEventListener('change', fillSharedDetails);
   list.addEventListener('input', event => {
@@ -118,9 +119,12 @@ function bindSeriesForm(form, category, record) {
     update,
     read() {
       if (section.disabled) return [];
-      return [...list.children].map(row => Object.fromEntries([...row.querySelectorAll('[data-item-field]')].map(input => [
-        input.dataset.itemField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()
-      ])));
+      return [...list.children].map(row => ({
+        item_id: row.dataset.itemId,
+        ...Object.fromEntries([...row.querySelectorAll('[data-item-field]')].map(input => [
+          input.dataset.itemField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()
+        ]))
+      }));
     }
   };
 }
@@ -139,20 +143,44 @@ function seriesSummary(record) {
       <td>${esc(item.packaging || '—')}</td><td>${esc(item.notes || '—')}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
+function documentTargets(record) {
+  return (record.series_items || []).map((item, position) => ({
+    ref: WenuraSeries.itemId(item, record.series_revision, position),
+    revision: record.series_revision,
+    position,
+    model: item.model,
+    label: item.model + (item.sku ? ' · ' + item.sku : '') + ` (Item ${position + 1})`
+  }));
+}
+
 function documentPanel(record) {
   const types = record.workflow.document_types;
   const queued = Workspace.queued(record.id).filter(item => item.kind === 'document');
-  const attachments = (record.attachments || []).map(file => `<li><strong>${esc(types[file.category] || file.category)}</strong> · ${esc(file.original_name)}
+  const targets = documentTargets(record);
+  const groups = new Map([['', { label: 'Shared series files', rows: [] }],
+    ...targets.map(target => [target.ref, { label: target.label, rows: [] }])]);
+  function addFile(target, row) {
+    const key = target?.ref || '';
+    if (!groups.has(key)) groups.set(key, { label: target.model + ' (previous series item)', rows: [] });
+    groups.get(key).rows.push(row);
+  }
+  for (const file of record.attachments || []) addFile(file.series_item, `<li><strong>${esc(types[file.category] || file.category)}</strong> · ${esc(file.original_name)}
     <button type="button" class="secondary" data-document-download="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Download</button>
     <button type="button" class="secondary" data-document-remove="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Remove</button></li>`);
-  const pending = queued.map(item => `<li>${esc(item.command.name)} · Pending sync</li>`);
+  for (const item of queued) addFile(item.command.series_item, `<li>${esc(item.command.name)} · Pending sync</li>`);
+  const grouped = targets.length || groups.size > 1;
+  if (!targets.length) groups.get('').label = 'Shared order files';
   return `<section class="panel document-panel"><h2>Product documents</h2>
     <p>Private documents · Maximum 10 MiB per file</p>
+    ${targets.length ? `<label for="documentTarget">Upload for</label><select id="documentTarget">
+      <option value="">Shared series files</option>${targets.map(target => `<option value="${esc(target.ref)}">${esc(target.label)}</option>`).join('')}
+    </select>` : ''}
     <label for="documentType">Document type</label>
     <select id="documentType">${Object.entries(types).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select>
     <label for="documentFiles">Choose files</label><input id="documentFiles" type="file" multiple>
     <button type="button" class="primary" data-action="upload-documents" ${Workspace.canQueue ? '' : 'disabled'}>${Workspace.connected ? 'Upload files' : 'Queue files'}</button>
-    <ul>${[...attachments, ...pending].join('')}</ul></section>`;
+    ${[...groups.values()].filter(group => group.rows.length).map(group => `<div class="document-group">
+      ${grouped ? `<h3>${esc(group.label)}</h3>` : ''}<ul>${group.rows.join('')}</ul></div>`).join('')}</section>`;
 }
 function selectField(record,name,label,options){
   return `<label>${label}<select name="${name}"><option value="">Select…</option>${options.map(option=>`<option ${record?.[name]===option?'selected':''}>${option}</option>`).join('')}</select></label>`;
@@ -512,11 +540,16 @@ async function queueDocuments(record) {
     throw new Error('The document queue holds up to 40 MiB. Sync queued files before adding more.');
   }
   const category = $('documentType').value;
+  const targetId = $('documentTarget')?.value;
+  const target = targetId && documentTargets(record).find(item => item.ref === targetId);
+  if (targetId && !target) throw new Error('This series item has changed. Reopen the order and select the upload target again.');
+  const series_item = target && { ref: target.ref, revision: target.revision, position: target.position, model: target.model };
   const items = [];
   for (const file of files) {
     items.push({
       kind: 'document', id: crypto.randomUUID(), finishId: crypto.randomUUID(),
-      command: { action: 'reserve_attachment', po_id: record.id, category, name: file.name, size: file.size },
+      command: { action: 'reserve_attachment', po_id: record.id, category, name: file.name, size: file.size,
+        ...(series_item ? { series_item } : {}) },
       bytes: await WenuraVault.encodeFile(file), type: file.type || 'application/octet-stream'
     });
   }
