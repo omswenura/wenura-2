@@ -4,6 +4,27 @@ const esc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp
 const current = () => state.records.find(record => record.id === state.active) || null;
 const template = id => Workflow.templates[id];
 const packagingStyles = ['Normal style', 'Gift book style', 'Book magnet style'];
+const stickerStepLabel = 'Calculate stickers at order quantity × 1.04, rounded up';
+
+function stickerEstimate(orderQuantity, itemQuantities = []) {
+  const wholeUnits = quantity => Number.isSafeInteger(quantity) && quantity > 0 ? BigInt(quantity) : null;
+  const orderUnits = wholeUnits(orderQuantity);
+  const itemUnits = itemQuantities.map(wholeUnits);
+  const recorded = itemUnits.reduce((sum, quantity) => sum + (quantity ?? 0n), 0n);
+  const missing = itemUnits.filter(quantity => quantity === null).length;
+  const series = itemUnits.length > 0;
+  const fromItems = series && missing === 0;
+  const total = fromItems ? recorded : orderUnits;
+  if (total === null || (series && missing > 0 && total < recorded + BigInt(missing))) {
+    return series
+      ? 'Enter the total series quantity or the quantity for every item to calculate stickers.'
+      : 'Enter the order quantity to calculate stickers.';
+  }
+  // 4% equals one extra sticker per 25 units. Round the allowance up once.
+  const stickers = total + (total + 24n) / 25n;
+  const basis = fromItems ? 'total series units' : series ? 'series PO units' : 'order units';
+  return `${stickers.toLocaleString()} warranty stickers for ${total.toLocaleString()} ${basis}.`;
+}
 
 function progress(record) {
   const flow = record.workflow || template(record.template);
@@ -271,7 +292,7 @@ function setup(templateId,record=null){
   <label>Minimum order quantity (MOQ)<input name="moq" type="number" min="1" value="${esc(record?.moq||'')}" placeholder="Supplier MOQ"></label>
   <label>Manufacturing country<input name="manufacturingCountry" value="${esc(record?.manufacturingCountry||'')}" maxlength="80" placeholder="e.g. China"></label>
   <label>Destination<select name="destination">${['Sri Lanka','UAE','Other'].map(item=>`<option ${(record?.destination||'Sri Lanka')===item?'selected':''}>${item}</option>`).join('')}</select></label>
-  <label>Order quantity<input name="quantity" type="number" min="1" value="${esc(record?.quantity||'')}" placeholder="Confirmed units"></label>
+  <label>Order quantity<input name="quantity" type="number" min="1" value="${esc(record?.quantity||'')}" placeholder="Confirmed units"><output id="orderStickerEstimate" class="sticker-estimate" hidden></output></label>
   <div><label>Packaging details<select name="packagingDetails">
     <option value="">Select packing style…</option>
     ${packagingStyles.map(style => `<option${style === savedPackaging ? ' selected' : ''}>${style}</option>`).join('')}
@@ -288,10 +309,34 @@ function setup(templateId,record=null){
     <label class="series-copy"><input id="copySeriesDetails" type="checkbox" aria-describedby="copySeriesHelp"> Auto-fill from Item 1</label>
     <p id="copySeriesHelp">Copies Item 1’s details into blank fields and new items. Enter each model name or number separately. You can edit or clear any copied field.</p>
     <div id="seriesItems"></div><button type="button" class="secondary" id="addSeriesItem">Add item</button>
+    <output id="seriesStickerEstimate" class="sticker-estimate" hidden></output>
   </fieldset>
   </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
   const series = bindSeriesForm(form, templateId, record);
+  function updateStickerEstimate() {
+    const category = record?.template || form.elements.template.value;
+    const stickerStep = (record?.workflow || template(category))?.steps.some(step => step.label === stickerStepLabel);
+    const orderEstimate = form.querySelector('#orderStickerEstimate');
+    const seriesEstimate = form.querySelector('#seriesStickerEstimate');
+    const isSeries = !form.querySelector('#seriesSetup').disabled;
+    orderEstimate.hidden = !stickerStep || isSeries;
+    seriesEstimate.hidden = !stickerStep || !isSeries;
+    if (stickerStep) {
+      const quantities = isSeries ? series.read().map(item => item.quantity) : [];
+      (isSeries ? seriesEstimate : orderEstimate).textContent = stickerEstimate(form.elements.quantity.valueAsNumber, quantities);
+    }
+  }
+  form.addEventListener('input', event => {
+    if (event.target.matches('[name=quantity],[data-item-field=quantity]')) updateStickerEstimate();
+  });
+  form.addEventListener('change', event => {
+    if (event.target.matches('#seriesMode,#copySeriesDetails,[name=template]')) updateStickerEstimate();
+  });
+  form.addEventListener('click', event => {
+    if (event.target.matches('#addSeriesItem,[data-remove-series-item]')) updateStickerEstimate();
+  });
+  updateStickerEstimate();
   const customPackaging = form.querySelector('#customPackagingDetails');
   const updatePackaging = () => {
     const showCustom = form.elements.packagingDetails.value === 'custom';
@@ -382,7 +427,7 @@ function workflow(record){
   <section class="progress-summary"><strong>${item.done} / ${flow.steps.length}</strong><div><span style="width:${item.done/flow.steps.length*100}%"></span></div><small>${record.completed?`Product marked completed${record.completedAt?` on ${esc(new Date(record.completedAt).toLocaleDateString())}`:''}. ${flow.steps.length-item.done} task(s) remain unchecked.`:(item.next?`Next action: ${esc(item.next.label)}`:'All steps marked as complete. Confirm the product is finished below.')}</small></section>
   <section class="completion-panel"><div><strong>Status: ${record.completed?'Completed':'In progress'}</strong><p>${record.completed?'Unchecked tasks remain visible below.':'You can confirm completion even if some tasks remain unchecked.'}</p></div><button type="button" class="${record.completed?'secondary':'primary'}" data-action="${record.completed?'reopen-product':'complete-product'}">${record.completed?'Reopen product':'Mark product completed'}</button></section>
   <div class="workflow-actions"><button type="button" class="delete-record" data-action="delete-record">Remove workflow</button></div>
-  ${seriesSummary(record)}${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${esc(group.title)}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
+  ${seriesSummary(record)}${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${esc(group.title)}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${step.label === stickerStepLabel ? `<small class="sticker-estimate">${esc(stickerEstimate(record.quantity, record.series_items?.map(item => item.quantity)))}</small>` : ''}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
 
 }
 function references(){
