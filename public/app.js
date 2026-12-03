@@ -3,11 +3,119 @@ const state = { records: [], active: null, view: 'dashboard' };
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const current = () => state.records.find(record => record.id === state.active) || null;
 const template = id => Workflow.templates[id];
+const packagingStyles = ['Normal style', 'Gift book style', 'Book magnet style'];
 
 function progress(record) {
   const flow = record.workflow || template(record.template);
   const done = flow.steps.filter(step => record.done[step.id]).length;
   return { flow, done, next: flow.steps.find(step => !record.done[step.id]) };
+}
+
+function seriesItemRow(item = {}) {
+  return `<fieldset class="series-item"><legend>Series item</legend><div class="spec-grid">
+    <label>Model name / number<input data-item-field="model" maxlength="120" required value="${esc(item.model)}"></label>
+    <label>SKU / product code<input data-item-field="sku" maxlength="80" value="${esc(item.sku)}"></label>
+    <label>Colour / finish<input data-item-field="colour" maxlength="80" value="${esc(item.colour)}"></label>
+    <label>Item quantity<input type="number" data-item-field="quantity" min="1" step="1" value="${esc(item.quantity)}"></label>
+    <label>Item unit price<input type="number" data-item-field="unit_price" min="0" step="0.01" value="${esc(item.unit_price)}"></label>
+    <label>Item packaging<input data-item-field="packaging" maxlength="160" value="${esc(item.packaging)}"></label>
+    <label class="wide-field">Item notes<textarea data-item-field="notes" maxlength="500">${esc(item.notes)}</textarea></label>
+  </div><button type="button" class="secondary" data-remove-series-item>Remove item</button></fieldset>`;
+}
+
+function bindSeriesForm(form, category, record) {
+  const mode = form.querySelector('#seriesMode');
+  const modeLabel = form.querySelector('#seriesModeLabel');
+  const section = form.querySelector('#seriesSetup');
+  const list = form.querySelector('#seriesItems');
+  const nameLabel = form.querySelector('#orderNameLabel');
+  const addButton = form.querySelector('#addSeriesItem');
+  const copyDetails = form.querySelector('#copySeriesDetails');
+  const copied = new WeakSet();
+  const edited = new WeakSet();
+  let selectedCategory = category;
+  function fillSharedDetails() {
+    if (!copyDetails.checked) return;
+    const [first, ...otherRows] = list.children;
+    const source = Object.fromEntries([...first.querySelectorAll('[data-item-field]')].map(input =>
+      [input.dataset.itemField, input.value]));
+    for (const row of otherRows) {
+      for (const input of row.querySelectorAll('[data-item-field]')) {
+        const key = input.dataset.itemField;
+        if (key === 'model' || edited.has(input) || (input.value && !copied.has(input))) continue;
+        input.value = source[key];
+        copied.add(input);
+      }
+    }
+  }
+  function updateRows() {
+    const rows = [...list.children];
+    rows.forEach((row, index) => {
+      row.querySelector('legend').textContent = `Item ${index + 1}`;
+      row.querySelector('[data-remove-series-item]').disabled = rows.length <= 2;
+    });
+    addButton.disabled = rows.length >= WenuraSeries.limit;
+  }
+  function update(nextCategory) {
+    selectedCategory = nextCategory;
+    const allowed = WenuraSeries.supports(nextCategory);
+    const isSeries = allowed && mode.value === 'series';
+    modeLabel.hidden = !allowed;
+    section.hidden = !isSeries;
+    section.disabled = !isSeries;
+    form.elements.name.required = isSeries;
+    nameLabel.textContent = isSeries ? 'Series name' : 'Product / model';
+    form.elements.name.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. 65W USB-C charger';
+  }
+  function add(item) {
+    list.insertAdjacentHTML('beforeend', seriesItemRow(item));
+    updateRows();
+    fillSharedDetails();
+  }
+  const items = record?.series_items || [];
+  for (const item of items.length ? items : [{}, {}]) add(item);
+  mode.addEventListener('change', () => update(selectedCategory));
+  copyDetails.addEventListener('change', fillSharedDetails);
+  list.addEventListener('input', event => {
+    if (!event.target.matches('[data-item-field]')) return;
+    if (list.firstElementChild.contains(event.target)) fillSharedDetails();
+    else edited.add(event.target);
+  });
+  addButton.onclick = () => {
+    add();
+    list.lastElementChild.querySelector('input').focus();
+  };
+  list.addEventListener('click', event => {
+    if (!event.target.matches('[data-remove-series-item]') || list.children.length <= 2) return;
+    event.target.closest('.series-item').remove();
+    updateRows();
+    fillSharedDetails();
+    addButton.focus();
+  });
+  update(category);
+  return {
+    update,
+    read() {
+      if (section.disabled) return [];
+      return [...list.children].map(row => Object.fromEntries([...row.querySelectorAll('[data-item-field]')].map(input => [
+        input.dataset.itemField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()
+      ])));
+    }
+  };
+}
+
+function seriesSummary(record) {
+  const items = record.series_items || [];
+  if (!items.length) return '';
+  const withQuantity = items.filter(item => item.quantity !== null);
+  const subtotal = withQuantity.reduce((sum, item) => sum + item.quantity, 0);
+  return `<section class="panel series-summary"><h2>Series items</h2>
+    <p>${items.length} items share this PO, its specifications, and workflow.${withQuantity.length ?
+      ` ${withQuantity.length === items.length ? 'Total item quantity' : 'Quantity recorded so far'}: ${subtotal.toLocaleString()}.` : ''}</p>
+    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Unit price</th><th>Packaging</th><th>Notes</th></tr></thead>
+    <tbody>${items.map(item => `<tr><th scope="row">${esc(item.model)}</th><td>${esc(item.sku || '—')}</td><td>${esc(item.colour || '—')}</td>
+      <td>${esc(item.quantity ?? '—')}</td><td>${esc(item.unit_price == null ? '—' : record.currency + ' ' + item.unit_price.toFixed(2))}</td>
+      <td>${esc(item.packaging || '—')}</td><td>${esc(item.notes || '—')}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function documentPanel(record) {
@@ -146,10 +254,13 @@ function dashboard(){
 function setup(templateId,record=null){
   state.view = 'setup';
   const flow=record?.workflow || template(templateId);
+  const savedPackaging = record?.packagingDetails || '';
+  const isCustomPackaging = Boolean(savedPackaging && !packagingStyles.includes(savedPackaging));
   $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter what is known now. You can complete the details later.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
   <form class="form-panel" id="setupForm"><div class="form-grid">
   <label>Workflow<select name="template" ${record?'disabled':''}>${Object.entries(Workflow.templates).map(([id,item])=>`<option value="${id}" ${(record?.template||templateId)===id?'selected':''}>${item.title} · ${item.steps.length} steps</option>`).join('')}</select>${record?`<input type="hidden" name="template" value="${esc(record.template)}">`:''}</label>
-  <label>Product / model<input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
+  <label id="seriesModeLabel">Order type<select id="seriesMode"><option value="single">Single product</option><option value="series" ${record?.series_items?.length ? 'selected' : ''}>Product series</option></select></label>
+  <label><span id="orderNameLabel">Product / model</span><input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'Checking the next PO number…'}</small></label>
@@ -161,12 +272,34 @@ function setup(templateId,record=null){
   <label>Manufacturing country<input name="manufacturingCountry" value="${esc(record?.manufacturingCountry||'')}" maxlength="80" placeholder="e.g. China"></label>
   <label>Destination<select name="destination">${['Sri Lanka','UAE','Other'].map(item=>`<option ${(record?.destination||'Sri Lanka')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Order quantity<input name="quantity" type="number" min="1" value="${esc(record?.quantity||'')}" placeholder="Confirmed units"></label>
-  <label>Packaging details<input name="packagingDetails" value="${esc(record?.packagingDetails||'')}" maxlength="160" placeholder="Format, materials or supplier"></label>
+  <div><label>Packaging details<select name="packagingDetails">
+    <option value="">Select packing style…</option>
+    ${packagingStyles.map(style => `<option${style === savedPackaging ? ' selected' : ''}>${style}</option>`).join('')}
+    <option value="custom"${isCustomPackaging ? ' selected' : ''}>Other / custom</option>
+  </select></label>
+  <label id="customPackagingLabel"${isCustomPackaging ? '' : ' hidden'}>Custom packaging details
+    <input id="customPackagingDetails" value="${esc(isCustomPackaging ? savedPackaging : '')}" maxlength="160" placeholder="Format, materials or supplier">
+  </label></div>
   <label>Deadline<input name="deadline" type="date" value="${esc(record?.deadline||'')}"></label>
   <label class="wide-field">Current blocker / issue<textarea name="blocker" maxlength="1000" placeholder="Leave blank when no issue is confirmed">${esc(record?.blocker||'')}</textarea></label>
   <section class="spec-section wide-field"><div><span class="eyebrow">WORKFLOW-SPECIFIC DATA</span><h2>${flow.title} selections</h2><p>Select the known options and enter the confirmed details for this product.</p></div><div class="spec-grid" id="setupSpecifications">${technicalFields(templateId,record).join('')}</div></section>
+  <fieldset id="seriesSetup" class="series-setup wide-field" hidden disabled><legend>Series items</legend>
+    <p>The PO fields and specifications above apply to every item. Enter 2 to ${WenuraSeries.limit} models and their differences below. Item prices use the PO currency.</p>
+    <label class="series-copy"><input id="copySeriesDetails" type="checkbox" aria-describedby="copySeriesHelp"> Auto-fill from Item 1</label>
+    <p id="copySeriesHelp">Copies Item 1’s details into blank fields and new items. Enter each model name or number separately. You can edit or clear any copied field.</p>
+    <div id="seriesItems"></div><button type="button" class="secondary" id="addSeriesItem">Add item</button>
+  </fieldset>
   </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
+  const series = bindSeriesForm(form, templateId, record);
+  const customPackaging = form.querySelector('#customPackagingDetails');
+  const updatePackaging = () => {
+    const showCustom = form.elements.packagingDetails.value === 'custom';
+    form.querySelector('#customPackagingLabel').hidden = !showCustom;
+    customPackaging.required = showCustom;
+  };
+  form.elements.packagingDetails.addEventListener('change', updatePackaging);
+  updatePackaging();
   let previewRequest = 0;
   async function updatePoPreview(category) {
     const request = ++previewRequest;
@@ -205,6 +338,7 @@ function setup(templateId,record=null){
     const category = event.target.value;
     $('setupTitle').textContent = template(category).title;
     $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
+    series.update(category);
     bindBudField();
     void updatePoPreview(category);
   });
@@ -213,8 +347,22 @@ function setup(templateId,record=null){
   form.onsubmit = event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
+    if (values.packagingDetails === 'custom') values.packagingDetails = customPackaging.value;
     const fields = WenuraAPI.fields(values);
     feedback.hidden = true;
+    const items = series.read();
+    const seriesError = WenuraSeries.validate(values.template, fields.name, items);
+    if (seriesError) {
+      feedback.textContent = seriesError;
+      feedback.hidden = false;
+      return;
+    }
+    if (record?.series_items?.length && !items.length && !window.confirm('Convert this order to a single product and remove its item details?')) return;
+    const previousItems = record?.series_items || [];
+    if (items.length !== previousItems.length || items.some((item, index) =>
+      Object.keys(item).some(key => item[key] !== previousItems[index]?.[key]))) {
+      fields.series_items = items;
+    }
     void Workspace.run(async () => {
       const saved = await Workspace.command(record
         ? { action: 'edit', po_id: record.id, expected_revision: record.revision, fields }
@@ -234,7 +382,7 @@ function workflow(record){
   <section class="progress-summary"><strong>${item.done} / ${flow.steps.length}</strong><div><span style="width:${item.done/flow.steps.length*100}%"></span></div><small>${record.completed?`Product marked completed${record.completedAt?` on ${esc(new Date(record.completedAt).toLocaleDateString())}`:''}. ${flow.steps.length-item.done} task(s) remain unchecked.`:(item.next?`Next action: ${esc(item.next.label)}`:'All steps marked as complete. Confirm the product is finished below.')}</small></section>
   <section class="completion-panel"><div><strong>Status: ${record.completed?'Completed':'In progress'}</strong><p>${record.completed?'Unchecked tasks remain visible below.':'You can confirm completion even if some tasks remain unchecked.'}</p></div><button type="button" class="${record.completed?'secondary':'primary'}" data-action="${record.completed?'reopen-product':'complete-product'}">${record.completed?'Reopen product':'Mark product completed'}</button></section>
   <div class="workflow-actions"><button type="button" class="delete-record" data-action="delete-record">Remove workflow</button></div>
-  ${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${esc(group.title)}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
+  ${seriesSummary(record)}${documentPanel(record)}<section class="steps-panel">${flow.sections.map(group=>`<section class="workflow-group"><header><span>${String(group.start).padStart(2,'0')}–${String(group.end).padStart(2,'0')}</span><h2>${esc(group.title)}</h2></header>${group.title==='Packaging'||group.title==='Mandatory packaging'?packagingSelections(record):''}${flow.steps.filter(step=>step.number>=group.start&&step.number<=group.end).map(step=>`<label class="step ${record.done[step.id]?'complete':''}"><input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id]?'checked':''}><span class="step-number">${String(step.number).padStart(2,'0')}</span><span>${esc(step.label)}${record.template==='charger'&&step.number===14?'<small>Sticker work starts after supplier confirmation and can run in parallel.</small>':''}${record.template==='charger'&&step.number===28?'<small>Company-supplied packaging must arrive before manufacturing completion.</small>':''}</span></label>`).join('')}</section>`).join('')}</section>`;
 
 }
 function references(){
@@ -246,12 +394,19 @@ function searchHistory(query){
   const output=$('historyResults');if(!output)return;
   const term=query.trim().toLocaleLowerCase();
   if(!term){output.innerHTML='<p>Enter a product name to search production history.</p>';return;}
-  const matches=state.records.filter(record=>record.previouslyProduced==='yes'&&String(record.name||'').toLocaleLowerCase().includes(term));
+  const matches=state.records.filter(record=>record.previouslyProduced==='yes'&&
+    [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
+      .some(value => String(value || '').toLocaleLowerCase().includes(term)));
   if(!matches.length){output.innerHTML='<p>No previously produced products match. Mark a saved record as previously produced to include it here.</p>';return;}
   const fields=[['Product','name'],['Workflow','template'],['Production date','productionDate'],['PO number','po'],['Supplier','supplier'],['Unit price','unitPrice'],['Currency','currency'],['Packaging','packagingDetails'],['Quantity','quantity'],['MOQ','moq'],['Manufacturing country','manufacturingCountry']];
   const specs=[...new Set(matches.flatMap(record=>Object.keys(record).filter(key=>key.startsWith('spec_'))))].sort();
   const title=key=>key.slice(5).replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase());
-  const value=(record,key)=>key==='template'?(template(record.template)?.title||record.template):record[key];
+  const value=(record,key)=>{
+    if (key === 'template') return template(record.template)?.title || record.template;
+    if (key === 'series_items') return record.series_items?.map(item => item.sku ? `${item.model} (${item.sku})` : item.model).join(', ');
+    return record[key];
+  };
+  if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
   const rows=[...fields,...specs.map(key=>[title(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
   output.innerHTML=`<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }

@@ -53,6 +53,7 @@
     });
     const commit = writes => api(':commit', { writes });
     const orderPath = id => 'sparkOrders/' + id;
+    const seriesPath = (id, revision) => orderPath(id) + '/series/' + revision + '/items';
     const attachmentPath = (po, id) => orderPath(po) + '/attachments/' + id;
     const counterPath = key => 'sparkCounters/' + key;
     const number = (key, sequence) => key + '-' + String(sequence).padStart(4, '0');
@@ -73,13 +74,14 @@
       let po;
       let revisionCheck = { path, updateTime: current.updateTime };
       const writes = [];
+      const { series_items, ...fields } = command.fields || {};
       if (create) {
         const flow = workflow(command.category);
         const key = flow.prefix + '-' + year.format(now);
         const counter = await get(counterPath(key));
         revisionCheck = { path: counterPath(key), updateTime: counter.updateTime };
         const sequence = (counter.data?.sequence || 0) + 1;
-        po = { ...defaults, ...command.fields, id, category: command.category, workflow_id: flow.id,
+        po = { ...defaults, ...fields, id, category: command.category, workflow_id: flow.id,
           po_number: number(key, sequence), counter_key: key, sequence, revision: 1, steps: {},
           completed_at: null, archived_at: null, created_at: now.toISOString() };
         writes.push(write(counterPath(key), { sequence, po_id: id }, counter));
@@ -92,8 +94,8 @@
         } else {
           if (command.expected_revision !== po.revision) throw error('PO revision conflict.', 'ABORTED');
           if (command.action === 'edit') {
-            const { specifications, packaging, ...fields } = command.fields;
-            Object.assign(po, fields);
+            const { specifications, packaging, ...sharedFields } = fields;
+            Object.assign(po, sharedFields);
             po.specifications = { ...po.specifications, ...specifications };
             po.packaging = { ...po.packaging, ...packaging };
           } else if (command.action === 'complete') po.completed_at ??= now.toISOString();
@@ -101,6 +103,17 @@
           else if (command.action === 'archive') po.archived_at = now.toISOString();
         }
         po.revision++;
+      }
+      if (series_items !== undefined && ['create', 'edit'].includes(command.action)) {
+        const invalid = root.WenuraSeries.validate(po.category, po.name, series_items);
+        if (invalid) throw error(invalid, 'INVALID_ARGUMENT');
+        po.series_count = series_items.length;
+        po.series_revision = series_items.length ? id : null;
+        series_items.forEach((item, position) => {
+          writes.push(write(seriesPath(po.id, id) + '/' + position, { ...item, position }));
+        });
+      } else if (po.series_count && !po.name.trim()) {
+        throw error('Enter a name for the product series.', 'INVALID_ARGUMENT');
       }
       po.updated_at = now.toISOString();
       po.last_request = id;
@@ -154,8 +167,14 @@
         return Promise.all(rows.filter(po => po && !po.archived_at)
           .sort((a, b) => b.created_at.localeCompare(a.created_at)).map(async po => {
             const flow = workflow(po.category);
+            const [files, itemRows] = await Promise.all([
+              list(orderPath(po.id) + '/attachments'),
+              po.series_revision ? list(seriesPath(po.id, po.series_revision)) : []
+            ]);
+            const series_items = itemRows.sort((a, b) => a.position - b.position)
+              .map(({ position, ...item }) => item);
             return record({ ...po, workflow: { ...root.Workflow.templates[po.category], ...flow, category: po.category },
-              attachments: (await list(orderPath(po.id) + '/attachments')).filter(file => file.status === 'ready') });
+              series_items, attachments: files.filter(file => file.status === 'ready') });
           }));
       },
       mutate,

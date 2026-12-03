@@ -1,4 +1,16 @@
 [hidden]{display:none!important}
+.series-setup,.series-item{min-inline-size:0;border:1px solid var(--line);border-radius:10px;padding:16px}
+.series-setup>legend,.series-item>legend{font-weight:700;padding:0 6px}
+.series-setup>p,.series-summary>p{font-size:13px;color:var(--muted)}
+.series-copy{display:flex;align-items:center;gap:8px;min-height:28px}
+.series-copy input{width:auto;margin:0;accent-color:var(--green)}
+.series-item{margin:0 0 12px}
+.series-item>button{margin-top:12px}
+.series-summary{margin:0 0 16px;padding:16px}
+.series-summary>h2{margin:0 0 6px;font-size:16px}
+.series-table{overflow-x:auto;margin-top:10px}
+.series-table table{min-width:620px}
+.series-table td{overflow-wrap:anywhere}
 @media (width > 950px) {
   .sidebar {
     overflow-y: auto;

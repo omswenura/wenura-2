@@ -1,9 +1,9 @@
-const VERSION = 'wenura-private-v5';
+const VERSION = 'wenura-private-v8';
 const CACHE = VERSION + ':' + self.registration.scope;
 const ASSETS = [
   'index.html','style.css','mobile.css','workflow.js','app.js','pwa.js',
   'workspace-config.js','offline-vault.js','workspace-api.js','workspace.js',
-  'spark-catalogue.js','private-drive.js','spark-workspace.js',
+  'spark-catalogue.js','private-drive.js','spark-workspace.js','product-series.js',
   'manifest.webmanifest',
   'icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'
 ];
