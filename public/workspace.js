@@ -288,6 +288,7 @@ const Workspace = (() => {
     get busy() { return busy; },
     previewPoNumber: category => api.previewPoNumber(category),
     supplierChoices: () => api.supplierChoices?.() ?? Promise.resolve([]),
+    connectDrive: () => api.connectDrive(),
     get queuedDocumentBytes() {
       return queue.reduce((total, item) => total + (item.kind === 'document' ? item.command.size : 0), 0);
     },

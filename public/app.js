@@ -713,14 +713,16 @@ async function queueDocuments(record) {
   await Workspace.enqueue(items, () => { input.value = ''; });
 }
 
-let documentPreviewUrl;
+let documentPreviewUrl, documentPreviewSource;
 
 function clearDocumentPreview() {
   if (documentPreviewUrl) URL.revokeObjectURL(documentPreviewUrl);
   documentPreviewUrl = undefined;
+  documentPreviewSource = undefined;
   $('documentPreviewContent').replaceChildren();
   $('documentPreviewTitle').textContent = '';
   $('documentPreviewStatus').textContent = '';
+  $('documentPreviewConnect').hidden = true;
   const download = $('documentPreviewDownload');
   download.hidden = true;
   download.removeAttribute('href');
@@ -742,12 +744,19 @@ async function documentPreviewFormat(blob, filename) {
 async function viewDocument(record, id) {
   const file = record?.attachments?.find(attachment => attachment.id === id && (!attachment.status || attachment.status === 'ready'));
   if (!file) throw new Error('This document is no longer available.');
+  clearDocumentPreview();
+  documentPreviewSource = { orderId: record.id, documentId: id };
+  $('documentPreviewTitle').textContent = file.original_name;
+  $('documentPreview').showModal();
+  await loadDocumentPreview(file);
+}
+
+async function loadDocumentPreview(file) {
   const dialog = $('documentPreview');
   const status = $('documentPreviewStatus');
-  clearDocumentPreview();
-  $('documentPreviewTitle').textContent = file.original_name;
+  const connect = $('documentPreviewConnect');
+  connect.hidden = true;
   status.textContent = 'Loading document…';
-  dialog.showModal();
   try {
     const blob = await Workspace.download(file.object_key);
     const format = await documentPreviewFormat(blob, file.original_name);
@@ -785,9 +794,35 @@ async function viewDocument(record, id) {
       status.textContent = 'This file format opens in its own app. Use Download file below.';
     }
   } catch (error) {
-    if (dialog.open) status.textContent = error.message || 'Could not open the document.';
-    throw error;
+    if (!dialog.open) return;
+    status.textContent = error.message || 'Could not open the document.';
+    connect.hidden = error.code !== 'DRIVE_AUTH';
   }
+}
+
+async function reconnectDocumentPreview() {
+  const source = documentPreviewSource;
+  if (!source) return;
+  const dialog = $('documentPreview');
+  const status = $('documentPreviewStatus');
+  const connect = $('documentPreviewConnect');
+  connect.hidden = true;
+  status.textContent = 'Waiting for Google Drive authorization…';
+  try {
+    await Workspace.connectDrive();
+  } catch (error) {
+    if (dialog.open) {
+      status.textContent = error.message || 'Could not connect to Google Drive.';
+      connect.hidden = false;
+      connect.focus();
+    }
+    return;
+  }
+  if (!dialog.open) return;
+  const record = state.records.find(item => item.id === source.orderId);
+  const file = record?.attachments?.find(attachment => attachment.id === source.documentId && (!attachment.status || attachment.status === 'ready'));
+  if (file) await loadDocumentPreview(file);
+  else status.textContent = 'This document is no longer available.';
 }
 
 async function manageDocument(record, trigger) {
@@ -814,6 +849,7 @@ document.body.addEventListener('input', event => {
 $('documentPreview').addEventListener('close', () => {
   if (!$('documentPreview').open) clearDocumentPreview();
 });
+$('documentPreviewConnect').onclick = () => void Workspace.run(reconnectDocumentPreview);
 
 document.body.addEventListener('click', event => {
   const trigger = event.target.closest('#workspaceApp button, .sidebar button');
