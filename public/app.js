@@ -161,6 +161,13 @@ function documentTargets(record) {
   }));
 }
 
+const documentTypeLabel = (record, file) => record.workflow?.document_types?.[file.category] || file.category;
+
+function viewDocumentButton(record, file) {
+  return `<button type="button" class="secondary" data-document-view="${esc(file.id)}" data-document-order="${esc(record.id)}"
+    aria-label="View ${esc(file.original_name)}" ${Workspace.connected ? '' : 'disabled'}>View</button>`;
+}
+
 function documentPanel(record) {
   const types = record.workflow.document_types;
   const queued = Workspace.queued(record.id).filter(item => item.kind === 'document');
@@ -172,7 +179,8 @@ function documentPanel(record) {
     if (!groups.has(key)) groups.set(key, { label: target.model + ' (previous series item)', rows: [] });
     groups.get(key).rows.push(row);
   }
-  for (const file of record.attachments || []) addFile(file.series_item, `<li><strong>${esc(types[file.category] || file.category)}</strong> · ${esc(file.original_name)}
+  for (const file of record.attachments || []) addFile(file.series_item, `<li><strong>${esc(documentTypeLabel(record, file))}</strong> · ${esc(file.original_name)}
+    ${viewDocumentButton(record, file)}
     <button type="button" class="secondary" data-document-download="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Download</button>
     <button type="button" class="secondary" data-document-remove="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Remove</button></li>`);
   for (const item of queued) addFile(item.command.series_item, `<li>${esc(item.command.name)} · Pending sync</li>`);
@@ -305,7 +313,7 @@ function setHeader(){
 function dashboard(){
   const flows=Object.entries(Workflow.templates);
   $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
-  <section class="panel history-search"><h2>Search previously produced products</h2><label for="historyQuery">Product, model or specific detail</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Enter a model name or ask for a saved detail.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
+  <section class="panel history-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
   <aside class="panel reference-card overview-reference"><span class="eyebrow">MASTER REFERENCE</span><h2>Packaging, stickers, payment and cargo controls</h2><p>Use the master reference for standards that apply alongside the selected product workflow.</p><button class="link-button" data-view="references">View operating references →</button></aside>`;
 }
@@ -520,7 +528,7 @@ function historyLookup(query, records) {
   const requested = exactName ? null : details.flatMap(([label, aliases, keys]) => aliases.map(alias => ({ label, alias, keys })))
     .filter(({ alias }) => queryWithSpaces.includes(` ${alias} `)).sort((first, second) => second.alias.length - first.alias.length)[0];
   if (!requested) {
-    return { matches: products.filter(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
+    return { exactName, matches: products.filter(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
       .some(name => historyModel(name).includes(historyModel(term)))) };
   }
   const model = historyModel(queryWithSpaces.replace(` ${requested.alias} `, ' ').trim()
@@ -556,15 +564,56 @@ function historyDetailValues({ record, item }, keys) {
   });
 }
 
+function searchDocuments(query) {
+  const term = historyModel(query);
+  if (!term) return '';
+  const results = [];
+  for (const record of state.records) {
+    if (!record.attachments?.length) continue;
+    const targets = documentTargets(record);
+    for (const file of record.attachments) {
+      if (file.status && file.status !== 'ready') continue;
+      const target = file.series_item;
+      const currentModel = target && (targets.find(item => item.ref === target.ref)?.model || target.model);
+      const model = currentModel || record.name;
+      const type = documentTypeLabel(record, file);
+      const filename = historyModel(file.original_name);
+      const types = [historyModel(type), historyModel(file.category)].filter(Boolean);
+      const queryWithSpaces = ` ${term} `;
+      const applicableItems = target
+        ? (record.series_items || []).filter(item => item.model === currentModel)
+        : record.series_items || [];
+      const identifiers = [record.po, record.name, currentModel, target?.model,
+        ...applicableItems.flatMap(item => [item.model, item.sku])].map(historyModel).filter(Boolean);
+      const matchesType = types.some(label => {
+        if (` ${label} `.includes(queryWithSpaces)) return true;
+        if (!queryWithSpaces.includes(` ${label} `)) return false;
+        const identifier = queryWithSpaces.replace(` ${label} `, ' ').trim().replace(/^(?:of|for)\s+|\s+(?:of|for)$/g, '');
+        return identifiers.some(name => ` ${name} `.includes(` ${identifier} `));
+      });
+      if (filename.includes(term) || matchesType) results.push({ record, file, model, type });
+    }
+  }
+  if (!results.length) return '';
+  return `<section class="document-search-results" aria-label="Matching documents"><ul>${results.map(({ record, file, model, type }) =>
+    `<li><div><strong>${esc(file.original_name)}</strong><small>${esc([type, model, record.po].filter(Boolean).join(' · '))}</small></div>
+      ${viewDocumentButton(record, file)}</li>`).join('')}</ul>${Workspace.connected ? '' : '<p>Connect to the internet to view documents.</p>'}</section>`;
+}
+
 function searchHistory(query){
   const output=$('historyResults');if(!output)return;
-  if(!historyWords(query)){output.innerHTML='<p>Enter a model name or ask for a saved detail.</p>';return;}
-  const { matches, requested, model } = historyLookup(query, state.records);
+  if(!historyWords(query)){output.innerHTML='<p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p>';return;}
+  const { matches, requested, model, exactName } = historyLookup(query, state.records);
+  const documents = requested && model && matches.length ? '' : searchDocuments(query);
+  if (documents && !exactName) {
+    output.innerHTML = documents;
+    return;
+  }
   if (requested && !model) {
     output.innerHTML = '<p>Include the product or model, for example “battery capacity of AC10”.</p>';
     return;
   }
-  if(!matches.length){output.innerHTML='<p>No previously produced products match. Mark a saved record as previously produced to include it here.</p>';return;}
+  if(!matches.length){output.innerHTML='<p>No matching documents or previously produced products were found.</p>';return;}
   if (requested) {
     const rows = matches.map(match => {
       const { record, item } = match;
@@ -586,10 +635,13 @@ function searchHistory(query){
   };
   if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
   const rows=[...fields,...specs.map(key=>[historySpecTitle(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
-  output.innerHTML=`<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  output.innerHTML=`${documents}<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function clearWorkspaceRecords() {
+  const preview = $('documentPreview');
+  if (preview.open) preview.close();
+  clearDocumentPreview();
   state.records = [];
   state.active = null;
   state.view = 'dashboard';
@@ -661,6 +713,83 @@ async function queueDocuments(record) {
   await Workspace.enqueue(items, () => { input.value = ''; });
 }
 
+let documentPreviewUrl;
+
+function clearDocumentPreview() {
+  if (documentPreviewUrl) URL.revokeObjectURL(documentPreviewUrl);
+  documentPreviewUrl = undefined;
+  $('documentPreviewContent').replaceChildren();
+  $('documentPreviewTitle').textContent = '';
+  $('documentPreviewStatus').textContent = '';
+  const download = $('documentPreviewDownload');
+  download.hidden = true;
+  download.removeAttribute('href');
+  download.removeAttribute('download');
+}
+
+async function documentPreviewFormat(blob, filename) {
+  const bytes = new Uint8Array(await blob.slice(0, 256).arrayBuffer());
+  const header = String.fromCharCode(...bytes);
+  if (header.startsWith('%PDF-')) return 'application/pdf';
+  if (header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png';
+  if (header.startsWith('\xff\xd8\xff')) return 'image/jpeg';
+  if (header.startsWith('GIF87a') || header.startsWith('GIF89a')) return 'image/gif';
+  if (header.startsWith('RIFF') && header.slice(8, 12) === 'WEBP') return 'image/webp';
+  if (/\.(?:txt|csv|log)$/i.test(filename) && !bytes.includes(0)) return 'text/plain';
+  return 'application/octet-stream';
+}
+
+async function viewDocument(record, id) {
+  const file = record?.attachments?.find(attachment => attachment.id === id && (!attachment.status || attachment.status === 'ready'));
+  if (!file) throw new Error('This document is no longer available.');
+  const dialog = $('documentPreview');
+  const status = $('documentPreviewStatus');
+  clearDocumentPreview();
+  $('documentPreviewTitle').textContent = file.original_name;
+  status.textContent = 'Loading document…';
+  dialog.showModal();
+  try {
+    const blob = await Workspace.download(file.object_key);
+    const format = await documentPreviewFormat(blob, file.original_name);
+    const textLimit = 256 * 1024;
+    const text = format === 'text/plain' ? await blob.slice(0, textLimit).text() : null;
+    if (!dialog.open) return;
+    documentPreviewUrl = URL.createObjectURL(blob.slice(0, blob.size, format));
+    const download = $('documentPreviewDownload');
+    download.href = documentPreviewUrl;
+    download.download = file.original_name;
+    download.hidden = false;
+    status.textContent = '';
+    const content = $('documentPreviewContent');
+    if (format === 'application/pdf') {
+      if (navigator.pdfViewerEnabled === false) {
+        status.textContent = 'This browser uses its PDF app to open the file. Use Download file below.';
+        return;
+      }
+      const reader = document.createElement('iframe');
+      reader.title = file.original_name;
+      reader.src = documentPreviewUrl;
+      content.append(reader);
+    } else if (format.startsWith('image/')) {
+      const image = document.createElement('img');
+      image.alt = file.original_name;
+      image.onerror = () => { status.textContent = 'This image could not be displayed. You can download the file below.'; };
+      image.src = documentPreviewUrl;
+      content.append(image);
+    } else if (text !== null) {
+      const preview = document.createElement('pre');
+      preview.textContent = text;
+      content.append(preview);
+      if (blob.size > textLimit) status.textContent = 'Showing the first 256 KB. Download the file to read the rest.';
+    } else {
+      status.textContent = 'This file format opens in its own app. Use Download file below.';
+    }
+  } catch (error) {
+    if (dialog.open) status.textContent = error.message || 'Could not open the document.';
+    throw error;
+  }
+}
+
 async function manageDocument(record, trigger) {
   const id = trigger.dataset.documentDownload || trigger.dataset.documentRemove;
   const file = record.attachments.find(attachment => attachment.id === id);
@@ -682,12 +811,19 @@ document.body.addEventListener('input', event => {
   if (event.target.id === 'historyQuery') searchHistory(event.target.value);
 });
 
+$('documentPreview').addEventListener('close', () => {
+  if (!$('documentPreview').open) clearDocumentPreview();
+});
+
 document.body.addEventListener('click', event => {
   const trigger = event.target.closest('#workspaceApp button, .sidebar button');
   if (!trigger || Workspace.busy) return;
   const { action, view, template: category, setup: newCategory, open } = trigger.dataset;
   const record = current();
-  if (view) {
+  if (trigger.dataset.documentView) {
+    const source = state.records.find(item => item.id === trigger.dataset.documentOrder);
+    void Workspace.run(() => viewDocument(source, trigger.dataset.documentView));
+  } else if (view) {
     state.active = null;
     state.view = view;
     render();

@@ -69,6 +69,15 @@
     <div id="workspaceApp" hidden>
     <section class="record-banner"><div><strong id="recordTitle">Purchasing control centre</strong><small id="recordMeta">Approved workflows and operational references</small></div><button class="new-small" data-action="new">＋ New PO</button></section>
     <div id="screen" tabindex="-1"></div>
+    <dialog id="documentPreview" aria-labelledby="documentPreviewTitle">
+      <header class="document-preview-header">
+        <h2 id="documentPreviewTitle"></h2>
+        <form method="dialog"><button class="secondary" autofocus>Close</button></form>
+      </header>
+      <p id="documentPreviewStatus" role="status"></p>
+      <div id="documentPreviewContent"></div>
+      <a class="link-button" id="documentPreviewDownload" hidden>Download file</a>
+    </dialog>
     <footer>Workflow definitions are approved references. Purchase-order progress requires your confirmation.</footer>
     </div>
   </main>
