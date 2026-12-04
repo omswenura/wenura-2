@@ -4,7 +4,15 @@ const esc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp
 const current = () => state.records.find(record => record.id === state.active) || null;
 const template = id => Workflow.templates[id];
 const packagingStyles = ['Normal style', 'Gift book style', 'Book magnet style'];
+const batteryCapacityFields = new Set([
+  'spec_case_battery', 'spec_bud_battery', 'spec_battery', 'spec_capacity', 'spec_energy_density'
+]);
 const stickerStepLabel = 'Calculate stickers at order quantity × 1.04, rounded up';
+
+function formatBatteryCapacity(value) {
+  const amount = value.trim().match(/^(\d+(?:[ ,.]\d+)*)(?:\s*mAh)?$/i)?.[1];
+  return amount && amount.length <= 156 ? `${amount} mAh` : value;
+}
 
 function stickerEstimate(orderQuantity, itemQuantities = []) {
   const wholeUnits = quantity => Number.isSafeInteger(quantity) && quantity > 0 ? BigInt(quantity) : null;
@@ -186,7 +194,9 @@ function selectField(record,name,label,options){
   return `<label>${label}<select name="${name}"><option value="">Select…</option>${options.map(option=>`<option ${record?.[name]===option?'selected':''}>${option}</option>`).join('')}</select></label>`;
 }
 function textField(record,name,label,placeholder=''){
-  return `<label>${label}<input name="${name}" value="${esc(record?.[name]||'')}" maxlength="160" placeholder="${placeholder}"></label>`;
+  const saved = record?.[name] || '';
+  const value = batteryCapacityFields.has(name) ? formatBatteryCapacity(saved) : saved;
+  return `<label>${label}<input name="${name}" value="${esc(value)}" maxlength="160" placeholder="${placeholder}"></label>`;
 }
 function packagingSelections(record){
   return `<div class="packaging-selections"><h3>Packaging selections</h3><p>Choose the confirmed details for this product. Changes are saved automatically.</p><div class="spec-grid">
@@ -341,6 +351,9 @@ function setup(templateId,record=null){
   </fieldset>
   </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
+  form.querySelector('#setupSpecifications').addEventListener('change', ({ target }) => {
+    if (batteryCapacityFields.has(target.name)) target.value = formatBatteryCapacity(target.value);
+  });
   const supplierOptions = form.querySelector('#supplierOptions');
   void Workspace.supplierChoices().then(choices => {
     if (form.isConnected) supplierOptions.replaceChildren(...choices.map(choice => new Option(choice, choice)));
@@ -426,6 +439,9 @@ function setup(templateId,record=null){
   form.onsubmit = event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
+    for (const name of batteryCapacityFields) {
+      if (name in values) values[name] = formatBatteryCapacity(values[name]);
+    }
     if (values.packagingDetails === 'custom') values.packagingDetails = customPackaging.value;
     const fields = WenuraAPI.fields(values);
     feedback.hidden = true;
