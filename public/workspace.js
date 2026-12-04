@@ -287,6 +287,7 @@ const Workspace = (() => {
     get canQueue() { return connected || Boolean(vault); },
     get busy() { return busy; },
     previewPoNumber: category => api.previewPoNumber(category),
+    supplierChoices: () => api.supplierChoices?.() ?? Promise.resolve([]),
     get queuedDocumentBytes() {
       return queue.reduce((total, item) => total + (item.kind === 'document' ? item.command.size : 0), 0);
     },

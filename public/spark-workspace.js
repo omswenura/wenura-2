@@ -158,6 +158,12 @@
         if (!access.data) throw new Error('The Wenura workflow catalogue has not been installed in Firestore.');
         drive.prime?.();
       },
+      async supplierChoices() {
+        const { data } = await get('sparkCatalogue/suppliers');
+        return Object.values(data?.choices || {})
+          .filter(choice => typeof choice === 'string' && choice.length > 0 && choice.length <= 120)
+          .sort((first, second) => first.localeCompare(second));
+      },
       async previewPoNumber(category) {
         const key = workflow(category).prefix + '-' + year.format(new Date());
         return number(key, ((await get(counterPath(key))).data?.sequence || 0) + 1);

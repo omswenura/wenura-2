@@ -314,7 +314,7 @@ function setup(templateId,record=null){
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'Checking the next PO number…'}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
-  <label>Supplier<input name="supplier" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Supplier name"></label>
+  <label>Supplier<input name="supplier" list="supplierOptions" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Choose or type a supplier" autocomplete="off"><datalist id="supplierOptions"></datalist></label>
   <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice||'')}" placeholder="e.g. 4.50"></label>
   <label>Currency<select name="currency">${['USD','LKR','AED','CNY','Other'].map(item=>`<option ${(record?.currency||'USD')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Minimum order quantity (MOQ)<input name="moq" type="number" min="1" value="${esc(record?.moq||'')}" placeholder="Supplier MOQ"></label>
@@ -341,6 +341,12 @@ function setup(templateId,record=null){
   </fieldset>
   </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
+  const supplierOptions = form.querySelector('#supplierOptions');
+  void Workspace.supplierChoices().then(choices => {
+    if (form.isConnected) supplierOptions.replaceChildren(...choices.map(choice => new Option(choice, choice)));
+  }).catch(() => {
+    if (form.isConnected) form.elements.supplier.placeholder = 'Type supplier name';
+  });
   const series = bindSeriesForm(form, templateId, record);
   function updateStickerEstimate() {
     const category = record?.template || form.elements.template.value;
