@@ -305,7 +305,7 @@ function setHeader(){
 function dashboard(){
   const flows=Object.entries(Workflow.templates);
   $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
-  <section class="panel history-search"><h2>Search previously produced products</h2><p>Search purchase orders marked as previously produced. Matching records appear side by side for comparison.</p><label for="historyQuery">Product or model name</label><input id="historyQuery" type="search" placeholder="Enter a product or model name" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Enter a product name to search production history.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
+  <section class="panel history-search"><h2>Search previously produced products</h2><label for="historyQuery">Product, model or specific detail</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Enter a model name or ask for a saved detail.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
   <aside class="panel reference-card overview-reference"><span class="eyebrow">MASTER REFERENCE</span><h2>Packaging, stickers, payment and cargo controls</h2><p>Use the master reference for standards that apply alongside the selected product workflow.</p><button class="link-button" data-view="references">View operating references →</button></aside>`;
 }
@@ -484,24 +484,108 @@ function references(){
   <div class="reference-grid"><section class="panel"><div class="panel-head"><h2>Universal purchasing & packaging</h2><span class="pill">${Workflow.universal.length} REFERENCES</span></div><div class="reference-list">${Workflow.universal.map(([code,label])=>`<div><b>${code}</b><span>${label}</span></div>`).join('')}</div></section><section class="panel"><div class="panel-head"><h2>Packaging standards</h2><span class="pill">CONFIRMED</span></div><ul class="tight"><li>Supplier-designed or own-brand packaging is selected per product.</li><li>Weights: 350g, 375g, 400g, 450g, 700g, 725g, 750g.</li><li>Glossy, matte, Vietnam or silver paper; UV/embossing where applicable.</li><li>Pantone preferred; CMYK otherwise. Plastic hooks: OMS red, EXPERT blue.</li><li>Compare quotations against like-for-like references before approval.</li></ul></section><section class="panel wide"><div class="panel-head"><h2>Packaging dimensions</h2><span class="pill">MM · ORDER UNCONFIRMED</span></div><table><thead><tr><th>Category</th><th>Dimensions</th><th>Remark</th></tr></thead><tbody>${Workflow.packaging.map(row=>`<tr><td>${row[0]}</td><td>${row[1]} mm</td><td>${row[2]}</td></tr>`).join('')}</tbody></table><p class="table-note">Dimension order has not been confirmed. The duplicate Charger row is retained from the original chart.</p></section><section class="panel wide"><div class="panel-head"><h2>Payment, shipping & cargo controls</h2><span class="pill">UNIVERSAL</span></div><ol class="tight"><li>Confirm production and packing; settle outstanding balance unless an explicitly agreed early-dispatch exception applies.</li><li>Obtain the original packing list, request Boss’s shipping mark, verify its application, and obtain the updated packing list.</li><li>Use the Boss-confirmed cargo address, verify delivery to the correct facility, and collect the cargo slip as receipt evidence.</li></ol></section></div><section class="panel catalogue"><div class="panel-head"><h2>Product portfolio</h2><span class="pill">${Workflow.catalogue.length} CATEGORIES</span></div>${Workflow.catalogue.map(name=>`<span>${name}${({'Phone chargers':' · 37 steps','Phone cables':' · 23 steps','TWS / OWS':' · 37 steps'}[name]||' · workflow pending')}</span>`).join('')}</section>`;
 }
 function render(){setHeader();state.view==='references'?references():dashboard();}
+
+const historyDetails = [
+  ['Battery capacity', ['battery capacity', 'capacity', 'mah'], [...batteryCapacityFields]],
+  ['Charging-case battery capacity', ['charging case battery capacity', 'charging case capacity', 'case battery capacity', 'case capacity'], ['spec_case_battery']],
+  ['Earbud battery capacity', ['individual bud battery capacity', 'earbud battery capacity', 'bud battery capacity', 'bud capacity'], ['spec_bud_battery']],
+  ['Battery capacity in casing', ['battery capacity in casing'], ['spec_battery']],
+  ['Rated / tested output capacity', ['rated vs real output capacity', 'output capacity'], ['spec_capacity']],
+  ['Energy density and capacity', ['energy density and capacity', 'energy density'], ['spec_energy_density']],
+  ['Supplier', ['supplier', 'vendor'], ['supplier']],
+  ['Unit price', ['unit price', 'price per unit', 'price'], ['unitPrice']],
+  ['Quantity', ['order quantity', 'quantity', 'order qty', 'qty'], ['quantity']],
+  ['Packaging', ['packaging details', 'packaging', 'packing style', 'packing'], ['packagingDetails']],
+  ['Production date', ['production date', 'date produced'], ['productionDate']],
+  ['Manufacturing country', ['manufacturing country', 'country of manufacture'], ['manufacturingCountry']],
+  ['Minimum order quantity', ['minimum order quantity', 'moq'], ['moq']],
+  ['Wattage', ['charging wattage', 'wattage', 'watts'], ['spec_wattage']],
+  ['Ports', ['charging ports', 'ports'], ['spec_ports']],
+  ['Charging protocols', ['charging protocols', 'charging protocol'], ['spec_protocols']],
+  ['Colour / finish', ['colour', 'color', 'finish'], ['spec_finish', 'spec_colours']],
+  ['SKU / product code', ['sku', 'product code'], ['sku']]
+];
+const historyWords = value => String(value ?? '').toLowerCase().replace(/['’]s\b/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const historyModel = value => historyWords(value).replace(/\b([a-z]+) (\d+[a-z\d]*)\b/g, '$1$2');
+const historySpecTitle = key => key.slice(5).replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
+
+function historyLookup(query, records) {
+  const term = historyWords(query);
+  const products = records.filter(record => record.previouslyProduced === 'yes');
+  const exactName = products.some(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
+    .some(name => historyModel(name) === historyModel(term)));
+  const specs = [...new Set(products.flatMap(record => Object.keys(record).filter(key => key.startsWith('spec_'))))];
+  const details = [...historyDetails, ...specs.map(key => [historySpecTitle(key), [historyWords(historySpecTitle(key))], [key]])];
+  const queryWithSpaces = ` ${term} `;
+  const requested = exactName ? null : details.flatMap(([label, aliases, keys]) => aliases.map(alias => ({ label, alias, keys })))
+    .filter(({ alias }) => queryWithSpaces.includes(` ${alias} `)).sort((first, second) => second.alias.length - first.alias.length)[0];
+  if (!requested) {
+    return { matches: products.filter(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
+      .some(name => historyModel(name).includes(historyModel(term)))) };
+  }
+  const model = historyModel(queryWithSpaces.replace(` ${requested.alias} `, ' ').trim()
+    .replace(/^(?:(?:what|how|much|is|the|of|for|show|tell|me|find|give|please|does)\b\s*)+|(?:\s*\b(?:what|is|the|of|for|please|have))+$/g, ''));
+  const matches = [];
+  const matchesModel = name => ` ${historyModel(name)} `.includes(` ${model} `);
+  for (const record of products) {
+    if (!model) break;
+    const items = (record.series_items || []).filter(item => matchesModel(item.model) || matchesModel(item.sku));
+    if (items.length) matches.push(...items.map(item => ({ record, item })));
+    else if (matchesModel(record.name)) matches.push({ record });
+  }
+  return { requested, model, matches };
+}
+
+function historyDetailValues({ record, item }, keys) {
+  const itemValues = item && { quantity: item.quantity, unitPrice: item.unit_price ?? record.unitPrice,
+    packagingDetails: item.packaging || record.packagingDetails, spec_finish: item.colour || record.spec_finish,
+    spec_colours: item.colour ? '' : record.spec_colours, sku: item.sku };
+  const capacityLabels = {
+    spec_case_battery: 'Charging case', spec_bud_battery: 'Earbud', spec_battery: 'In casing', spec_capacity: 'Rated / tested'
+  };
+  return keys.flatMap(key => {
+    let value = itemValues && Object.hasOwn(itemValues, key) ? itemValues[key] : record[key];
+    if (value == null || String(value).trim() === '') return [];
+    if (key === 'unitPrice') value = `${value} ${record.currency || ''}`.trim();
+    if (batteryCapacityFields.has(key)) value = formatBatteryCapacity(String(value));
+    if (key === 'spec_energy_density' && keys.length > 1) {
+      value = value.match(/\b\d+(?:[ ,.]\d+)*\s*(?:mAh|Ah|Wh)\b/gi)?.map(formatBatteryCapacity).join(' · ');
+      if (!value) return [];
+    }
+    return [keys.length > 1 && capacityLabels[key] ? `${capacityLabels[key]}: ${value}` : String(value)];
+  });
+}
+
 function searchHistory(query){
   const output=$('historyResults');if(!output)return;
-  const term=query.trim().toLocaleLowerCase();
-  if(!term){output.innerHTML='<p>Enter a product name to search production history.</p>';return;}
-  const matches=state.records.filter(record=>record.previouslyProduced==='yes'&&
-    [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
-      .some(value => String(value || '').toLocaleLowerCase().includes(term)));
+  if(!historyWords(query)){output.innerHTML='<p>Enter a model name or ask for a saved detail.</p>';return;}
+  const { matches, requested, model } = historyLookup(query, state.records);
+  if (requested && !model) {
+    output.innerHTML = '<p>Include the product or model, for example “battery capacity of AC10”.</p>';
+    return;
+  }
   if(!matches.length){output.innerHTML='<p>No previously produced products match. Mark a saved record as previously produced to include it here.</p>';return;}
+  if (requested) {
+    const rows = matches.map(match => {
+      const { record, item } = match;
+      const values = historyDetailValues(match, requested.keys);
+      return `<tr><th scope="row">${esc(item?.model || record.name || 'Unnamed product')}</th>
+        <td>${values.length ? values.map(esc).join('<br>') : 'Not recorded'}</td>
+        <td><button type="button" class="link-button" data-open="${esc(record.id)}">${esc(record.po || 'Open order')}</button></td></tr>`;
+    }).join('');
+    output.innerHTML = `<div class="history-table history-detail"><table><thead><tr><th scope="col">Product / model</th>
+      <th scope="col">${esc(requested.label)}</th><th scope="col">Source PO</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return;
+  }
   const fields=[['Product','name'],['Workflow','template'],['Production date','productionDate'],['PO number','po'],['Supplier','supplier'],['Unit price','unitPrice'],['Currency','currency'],['Packaging','packagingDetails'],['Quantity','quantity'],['MOQ','moq'],['Manufacturing country','manufacturingCountry']];
   const specs=[...new Set(matches.flatMap(record=>Object.keys(record).filter(key=>key.startsWith('spec_'))))].sort();
-  const title=key=>key.slice(5).replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase());
   const value=(record,key)=>{
     if (key === 'template') return template(record.template)?.title || record.template;
     if (key === 'series_items') return record.series_items?.map(item => item.sku ? `${item.model} (${item.sku})` : item.model).join(', ');
     return record[key];
   };
   if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
-  const rows=[...fields,...specs.map(key=>[title(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
+  const rows=[...fields,...specs.map(key=>[historySpecTitle(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
   output.innerHTML=`<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
