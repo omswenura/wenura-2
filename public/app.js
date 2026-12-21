@@ -538,16 +538,18 @@ const historyDetails = [
   ['Battery capacity in casing', ['battery capacity in casing'], ['spec_battery']],
   ['Rated / tested output capacity', ['rated vs real output capacity', 'output capacity'], ['spec_capacity']],
   ['Energy density and capacity', ['energy density and capacity', 'energy density'], ['spec_energy_density']],
-  ['Supplier', ['supplier', 'vendor'], ['supplier']],
-  ['Unit price', ['unit price', 'price per unit', 'price'], ['unitPrice']],
-  ['Quantity', ['order quantity', 'quantity', 'order qty', 'qty'], ['quantity']],
+  ['Supplier', ['supplier', 'vendor', 'supplies', 'supplied'], ['supplier']],
+  ['Unit price', ['unit price', 'price per unit', 'cost per unit', 'price', 'cost'], ['unitPrice']],
+  ['Quantity', ['order quantity', 'quantity', 'order qty', 'qty', 'units were ordered', 'units ordered'], ['quantity']],
   ['Packaging', ['packaging details', 'packaging', 'packing style', 'packing'], ['packagingDetails']],
-  ['Production date', ['production date', 'date produced'], ['productionDate']],
-  ['Manufacturing country', ['manufacturing country', 'country of manufacture'], ['manufacturingCountry']],
+  ['Production date', ['production date', 'date produced', 'produced', 'manufactured'], ['productionDate']],
+  ['Manufacturing country', ['manufacturing country', 'country of manufacture', 'made'], ['manufacturingCountry']],
   ['Minimum order quantity', ['minimum order quantity', 'moq'], ['moq']],
   ['Wattage', ['charging wattage', 'wattage', 'watts'], ['spec_wattage']],
   ['Ports', ['charging ports', 'ports'], ['spec_ports']],
   ['Charging protocols', ['charging protocols', 'charging protocol'], ['spec_protocols']],
+  ['Talk time', ['talk time', 'talking time'], ['spec_talk_time']],
+  ['Brand', ['brand', 'brand name'], ['brand']],
   ['Colour / finish', ['colour', 'color', 'finish'], ['spec_finish', 'spec_colours']],
   ['SKU / product code', ['sku', 'product code'], ['sku']]
 ];
@@ -555,31 +557,83 @@ const historyWords = value => String(value ?? '').toLowerCase().replace(/['’]s
 const historyModel = value => historyWords(value).replace(/\b([a-z]+) (\d+[a-z\d]*)\b/g, '$1$2');
 const historySpecTitle = key => key.slice(5).replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 
+function oneSearchEdit(first, second) {
+  if (Math.abs(first.length - second.length) > 1) return false;
+  if (first.length > second.length) [first, second] = [second, first];
+  let index = 0;
+  while (index < first.length && first[index] === second[index]) index++;
+  if (first.length !== second.length) return first.slice(index) === second.slice(index + 1);
+  return first.slice(index + 1) === second.slice(index + 1) ||
+    (first[index] === second[index + 1] && first[index + 1] === second[index] && first.slice(index + 2) === second.slice(index + 2));
+}
+
+function searchPhrases(text, phrase) {
+  const expected = phrase.split(' ');
+  const words = text.split(' ');
+  const maxEdits = expected.length > 1 && phrase.length >= 11 ? 2 : 1;
+  const hits = [];
+  for (let start = 0; start <= words.length - expected.length; start++) {
+    const errors = expected.flatMap((word, offset) => {
+      const actual = words[start + offset];
+      if (word === actual) return [];
+      const digits = value => value.replace(/\D/g, '');
+      const lookalikes = value => value.replace(/o/g, '0').replace(/[il]/g, '1');
+      const sameCodeShape = digits(word).length === digits(actual).length ||
+        ((/\d/.test(word) || /\d/.test(actual)) && lookalikes(word) === lookalikes(actual));
+      return [Math.min(word.length, actual.length) >= 3 && Math.max(word.length, actual.length) >= 4 &&
+        !/^\d+$/.test(word) && sameCodeShape && oneSearchEdit(word, actual) ? 1 : Infinity];
+    });
+    if (errors.length <= maxEdits && errors.every(Number.isFinite)) {
+      hits.push({ distance: errors.length, rest: [...words.slice(0, start), ...words.slice(start + expected.length)].join(' ') });
+    }
+  }
+  return hits;
+}
+
+function searchSubject(text) {
+  return text.trim()
+    .replace(/^(?:(?:what|which|when|where|who|how|much|many|is|are|was|were|the|of|for|from|can|could|you|show|tell|me|find|give|get|open|please|does|did|do|has|had) )+/g, '')
+    .replace(/(?:^| )(?:is|are|was|were|of|for|from|please|have|has|cost|made)(?:(?: (?:is|are|was|were|of|for|from|please|have|has|cost|made))*)$/g, '');
+}
+
+function searchNameRank(subject, name, partial = false) {
+  if (!subject || !name) return Infinity;
+  if (subject === name) return 0;
+  if (` ${name} `.includes(` ${subject} `) || (partial && name.includes(subject))) return 1;
+  return Math.min(...searchPhrases(name, subject).map(hit => hit.distance + 2));
+}
+
+function closestSearchMatches(matches) {
+  const best = Math.min(...matches.map(match => match.rank));
+  return matches.filter(match => match.rank === best && Number.isFinite(best));
+}
+
 function historyLookup(query, records) {
   const term = historyWords(query);
   const products = records.filter(record => record.previouslyProduced === 'yes');
-  const exactName = products.some(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
-    .some(name => historyModel(name) === historyModel(term)));
+  const names = products.flatMap(record => [{ record, names: [record.name, record.po] },
+    ...(record.series_items || []).map(item => ({ record, item, names: [item.model, item.sku] }))])
+    .map(entry => ({ ...entry, names: entry.names.map(historyModel).filter(Boolean) }));
+  const findNames = (subject, partial) => closestSearchMatches(names.map(entry => ({ ...entry,
+    rank: Math.min(...entry.names.map(name => searchNameRank(subject, name, partial))) })));
+  const plain = findNames(historyModel(term), true);
+  const exactName = plain.some(match => match.rank === 0);
+  if (exactName) return { exactName, matches: [...new Set(plain.map(match => match.record))] };
   const specs = [...new Set(products.flatMap(record => Object.keys(record).filter(key => key.startsWith('spec_'))))];
   const details = [...historyDetails, ...specs.map(key => [historySpecTitle(key), [historyWords(historySpecTitle(key))], [key]])];
-  const queryWithSpaces = ` ${term} `;
-  const requested = exactName ? null : details.flatMap(([label, aliases, keys]) => aliases.map(alias => ({ label, alias, keys })))
-    .filter(({ alias }) => queryWithSpaces.includes(` ${alias} `)).sort((first, second) => second.alias.length - first.alias.length)[0];
-  if (!requested) {
-    return { exactName, matches: products.filter(record => [record.name, ...(record.series_items || []).flatMap(item => [item.model, item.sku])]
-      .some(name => historyModel(name).includes(historyModel(term)))) };
+  if (/^where\b/.test(term)) details.unshift(['Manufacturing country', ['manufactured', 'produced'], ['manufacturingCountry']]);
+  if (/^when\b/.test(term)) details.unshift(['Production date', ['made'], ['productionDate']]);
+  const candidates = details.flatMap(([label, aliases, keys]) => aliases.flatMap(alias => searchPhrases(term, alias).map(hit => {
+    const model = historyModel(searchSubject(hit.rest));
+    const matches = findNames(model, false);
+    return { label, keys, alias, model, matches, distance: hit.distance, modelRank: matches[0]?.rank ?? Infinity };
+  }))).sort((first, second) => first.modelRank - second.modelRank || first.distance - second.distance || second.alias.length - first.alias.length);
+  const requested = candidates[0];
+  if (requested?.matches.length || (!plain.length && requested)) {
+    const matches = requested.matches.filter(match => match.item || !requested.matches.some(other => other.record === match.record && other.item));
+    return { requested, model: requested.model, matches, approximate: Boolean(requested.distance || requested.modelRank >= 2) };
   }
-  const model = historyModel(queryWithSpaces.replace(` ${requested.alias} `, ' ').trim()
-    .replace(/^(?:(?:what|how|much|is|the|of|for|show|tell|me|find|give|please|does)\b\s*)+|(?:\s*\b(?:what|is|the|of|for|please|have))+$/g, ''));
-  const matches = [];
-  const matchesModel = name => ` ${historyModel(name)} `.includes(` ${model} `);
-  for (const record of products) {
-    if (!model) break;
-    const items = (record.series_items || []).filter(item => matchesModel(item.model) || matchesModel(item.sku));
-    if (items.length) matches.push(...items.map(item => ({ record, item })));
-    else if (matchesModel(record.name)) matches.push({ record });
-  }
-  return { requested, model, matches };
+  return { matches: [...new Set(plain.map(match => match.record))], approximate: plain[0]?.rank >= 2 };
 }
 
 function historyDetailValues({ record, item }, keys) {
@@ -603,9 +657,11 @@ function historyDetailValues({ record, item }, keys) {
 }
 
 function searchDocuments(query) {
-  const term = historyModel(query);
-  if (!term) return '';
+  const term = searchSubject(historyWords(query));
+  if (!term) return null;
   const results = [];
+  const knownIdentifiers = new Set(state.records.flatMap(record => [record.po, record.name,
+    ...(record.series_items || []).flatMap(item => [item.model, item.sku])]).map(historyModel).filter(Boolean));
   for (const record of state.records) {
     if (!record.attachments?.length) continue;
     const targets = documentTargets(record);
@@ -616,35 +672,39 @@ function searchDocuments(query) {
       const model = currentModel || record.name;
       const type = documentTypeLabel(record, file);
       const filename = historyModel(file.original_name);
-      const types = [historyModel(type), historyModel(file.category)].filter(Boolean);
-      const queryWithSpaces = ` ${term} `;
+      const types = [...new Set([historyWords(type), historyWords(file.category)].filter(Boolean))];
       const applicableItems = target
         ? (record.series_items || []).filter(item => item.model === currentModel)
         : record.series_items || [];
       const identifiers = [record.po, record.name, currentModel, target?.model,
         ...applicableItems.flatMap(item => [item.model, item.sku])].map(historyModel).filter(Boolean);
-      const matchesType = types.some(label => {
-        if (` ${label} `.includes(queryWithSpaces)) return true;
-        if (!queryWithSpaces.includes(` ${label} `)) return false;
-        const identifier = queryWithSpaces.replace(` ${label} `, ' ').trim().replace(/^(?:of|for)\s+|\s+(?:of|for)$/g, '');
-        return identifiers.some(name => ` ${name} `.includes(` ${identifier} `));
-      });
-      if (filename.includes(term) || matchesType) results.push({ record, file, model, type });
+      const typeRanks = types.flatMap(label => [searchNameRank(term, label), ...searchPhrases(term, label).map(hit => {
+        const identifier = historyModel(searchSubject(hit.rest));
+        const identifierRank = identifier ? Math.min(...identifiers.map(name => searchNameRank(identifier, name))) : 0;
+        if (identifierRank >= 2 && knownIdentifiers.has(identifier)) return Infinity;
+        return hit.distance ? identifierRank + 2 + hit.distance : identifierRank;
+      })]);
+      const rank = Math.min(searchNameRank(historyModel(term), filename, true), ...typeRanks);
+      if (Number.isFinite(rank)) results.push({ record, file, model, type, rank });
     }
   }
-  if (!results.length) return '';
-  return `<section class="document-search-results" aria-label="Matching documents"><ul>${results.map(({ record, file, model, type }) =>
+  if (!results.length) return null;
+  const ranked = results.some(result => result.rank < 2) ? results.filter(result => result.rank < 2) : closestSearchMatches(results);
+  const approximate = ranked[0].rank >= 2;
+  const html = `<section class="document-search-results" aria-label="Matching documents">${approximate ? '<p>Closest matching documents</p>' : ''}<ul>${ranked.map(({ record, file, model, type }) =>
     `<li><div><strong>${esc(file.original_name)}</strong><small>${esc([type, model, record.po].filter(Boolean).join(' · '))}</small></div>
       ${viewDocumentButton(record, file)}</li>`).join('')}</ul>${Workspace.connected ? '' : '<p>Connect to the internet to view documents.</p>'}</section>`;
+  return { html, approximate };
 }
 
 function searchHistory(query){
   const output=$('historyResults');if(!output)return;
   if(!historyWords(query)){output.innerHTML='<p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p>';return;}
-  const { matches, requested, model, exactName } = historyLookup(query, state.records);
-  const documents = requested && model && matches.length ? '' : searchDocuments(query);
-  if (documents && !exactName) {
-    output.innerHTML = documents;
+  const { matches, requested, model, exactName, approximate } = historyLookup(query, state.records);
+  const foundDocuments = requested && matches.length && !approximate ? null : searchDocuments(query);
+  const documents = exactName && foundDocuments?.approximate ? null : foundDocuments;
+  if (documents && !exactName && (!matches.length || !documents.approximate)) {
+    output.innerHTML = documents.html;
     return;
   }
   if (requested && !model) {
@@ -660,7 +720,7 @@ function searchHistory(query){
         <td>${values.length ? values.map(esc).join('<br>') : 'Not recorded'}</td>
         <td><button type="button" class="link-button" data-open="${esc(record.id)}">${esc(record.po || 'Open order')}</button></td></tr>`;
     }).join('');
-    output.innerHTML = `<div class="history-table history-detail"><table><thead><tr><th scope="col">Product / model</th>
+    output.innerHTML = `${approximate ? '<p>Closest match for this question. Check the model and detail below.</p>' : ''}<div class="history-table history-detail"><table><thead><tr><th scope="col">Product / model</th>
       <th scope="col">${esc(requested.label)}</th><th scope="col">Source PO</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     return;
   }
@@ -673,7 +733,7 @@ function searchHistory(query){
   };
   if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
   const rows=[...fields,...specs.map(key=>[historySpecTitle(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
-  output.innerHTML=`${documents}<p>${matches.length} previously produced record${matches.length===1?'':'s'} found. Verify product names and models before comparing.</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  output.innerHTML=`${documents?.html || ''}<p>${approximate ? 'Closest matching products.' : `${matches.length} previously produced record${matches.length===1?'':'s'} found.`}</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function clearWorkspaceRecords() {
