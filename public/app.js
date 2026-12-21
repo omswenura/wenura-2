@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const state = { records: [], active: null, view: 'dashboard' };
+const state = { records: [], active: null, dashboardOrder: null, view: 'dashboard' };
 const esc = value => String(value ?? '').replace(/[&<>'"]/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char]));
 const current = () => state.records.find(record => record.id === state.active) || null;
 const template = id => Workflow.templates[id];
@@ -36,8 +36,8 @@ function stickerEstimate(orderQuantity, itemQuantities = []) {
 
 function progress(record) {
   const flow = record.workflow || template(record.template);
-  const done = flow.steps.filter(step => record.done[step.id]).length;
-  return { flow, done, next: flow.steps.find(step => !record.done[step.id]) };
+  const remaining = flow.steps.filter(step => !record.done[step.id]);
+  return { flow, remaining, done: flow.steps.length - remaining.length, next: remaining[0] };
 }
 
 function seriesItemRow(item = {}, itemId = crypto.randomUUID()) {
@@ -310,9 +310,41 @@ function setHeader(){
   $('recordTitle').textContent=record?(record.name||`New ${template(record.template).title} record`):'Purchasing control centre';
   $('recordMeta').textContent=record?`${record.po||'PO not assigned'} · ${record.brand} · ${record.supplier||'Supplier not recorded'}`:'Approved workflows and operational references';
 }
+function remainingTasks(record, expanded) {
+  const { flow, remaining } = progress(record);
+  const groups = flow.sections.map(section => ({ ...section, steps: [] }));
+  const other = { title: 'Other workflow tasks', start: 'other', steps: [] };
+  for (const step of remaining) {
+    const group = groups.find(stage => stage.title === step.section && step.number >= stage.start && step.number <= stage.end)
+      || groups.find(stage => step.number >= stage.start && step.number <= stage.end) || other;
+    group.steps.push(step);
+  }
+  const stages = [...groups, other].filter(stage => stage.steps.length);
+  const openStages = expanded?.size && !stages.some(stage => expanded.has(String(stage.start))) ? undefined : expanded;
+  const models = (record.series_items || []).map(item => item.model).join(', ');
+  const count = remaining.length;
+  return `<div class="remaining-task-summary">
+    <div><strong>${count ? `${count} task${count === 1 ? '' : 's'} remaining` : 'All workflow tasks complete.'}</strong>
+      ${models ? `<p>Shared series workflow · ${esc(models)}</p>` : ''}</div>
+    <button type="button" class="secondary" data-task-workflow="${esc(record.id)}">Open workflow</button>
+  </div>${stages.map(({ title, start, steps }, index) => `<details class="remaining-task-stage" data-stage="${esc(start)}"${
+    (openStages ? openStages.has(String(start)) : index === 0) ? ' open' : ''}>
+    <summary>${esc(title)} <span>${steps.length} remaining</span></summary>
+    <ol>${steps.map(step => `<li value="${esc(step.number)}">${esc(step.label)}</li>`).join('')}</ol>
+  </details>`).join('')}`;
+}
+
 function dashboard(){
   const flows=Object.entries(Workflow.templates);
+  const taskOrder = state.records.find(record => record.id === state.dashboardOrder) || state.records[0];
+  const previousPicker = $('remainingOrder');
+  const expanded = taskOrder && previousPicker?.value === taskOrder.id
+    ? new Set([...$('remainingTaskList').querySelectorAll('details[open]')].map(stage => stage.dataset.stage)) : undefined;
   $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
+  <section class="panel remaining-tasks"><h2>Remaining workflow tasks</h2>
+  ${taskOrder ? `<label for="remainingOrder">Product or series</label><select id="remainingOrder">
+    ${state.records.map(record => `<option value="${esc(record.id)}"${record.id === taskOrder.id ? ' selected' : ''}>${esc(record.name || 'Unnamed product')} · ${esc(record.po || 'PO not assigned')}</option>`).join('')}
+  </select><div id="remainingTaskList">${remainingTasks(taskOrder, expanded)}</div>` : '<p>No purchase orders available.</p>'}</section>
   <section class="panel history-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
   <aside class="panel reference-card overview-reference"><span class="eyebrow">MASTER REFERENCE</span><h2>Packaging, stickers, payment and cargo controls</h2><p>Use the master reference for standards that apply alongside the selected product workflow.</p><button class="link-button" data-view="references">View operating references →</button></aside>`;
@@ -644,6 +676,7 @@ function clearWorkspaceRecords() {
   clearDocumentPreview();
   state.records = [];
   state.active = null;
+  state.dashboardOrder = null;
   state.view = 'dashboard';
   $('screen').replaceChildren();
   setHeader();
@@ -660,17 +693,18 @@ function updateWorkspaceRecords(records) {
   }
   if (state.view === 'workflow') state.view = 'dashboard';
   const query = $('historyQuery')?.value;
-  const restoreFocus = document.activeElement?.id === 'historyQuery';
+  const focusId = document.activeElement?.id;
   render();
   if (query && $('historyQuery')) {
     $('historyQuery').value = query;
     searchHistory(query);
   }
-  if (restoreFocus) $('historyQuery')?.focus();
+  if (focusId === 'historyQuery' || focusId === 'remainingOrder') $(focusId)?.focus();
 }
 
 async function openOrder(record) {
   state.active = record.id;
+  state.dashboardOrder = record.id;
   state.view = 'workflow';
   setHeader();
   workflow(record);
@@ -859,6 +893,9 @@ document.body.addEventListener('click', event => {
   if (trigger.dataset.documentView) {
     const source = state.records.find(item => item.id === trigger.dataset.documentOrder);
     void Workspace.run(() => viewDocument(source, trigger.dataset.documentView));
+  } else if (trigger.dataset.taskWorkflow) {
+    const selected = state.records.find(item => item.id === trigger.dataset.taskWorkflow);
+    if (selected) void Workspace.run(() => openOrder(selected));
   } else if (view) {
     state.active = null;
     state.view = view;
@@ -904,6 +941,14 @@ document.body.addEventListener('click', event => {
 
 document.body.addEventListener('change', event => {
   const field = event.target;
+  if (field.id === 'remainingOrder') {
+    const selected = state.records.find(record => record.id === field.value);
+    if (selected) {
+      state.dashboardOrder = selected.id;
+      $('remainingTaskList').innerHTML = remainingTasks(selected);
+    }
+    return;
+  }
   if (field.id === 'historyRecord') {
     const record = state.records.find(item => item.id === field.value);
     if (record) void Workspace.run(() => openOrderDetails(record));
