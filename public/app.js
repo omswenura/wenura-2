@@ -229,8 +229,16 @@ const packagingCostFields = [
   ['packaging_manual_cost', 'User manual']
 ];
 
+function productCostFields(record) {
+  return record.template === 'tws'
+    ? [...packagingCostFields, ['spec_silicone_cover_price', 'Silicone casing']]
+    : packagingCostFields;
+}
+
 function unitCost(value, currency) {
-  const text = String(value ?? '').trim().replace(/\s+per\s+(unit|product|piece)$/i, '');
+  let text = String(value ?? '').trim().replace(/\s+per\s+(unit|product|piece|pc)$/i, '');
+  if (currency === 'USD') text = text.replace(/^\$\s*/, '');
+  text = text.replace(/(^|\s)\.(?=\d)/g, (_, spacing) => `${spacing}0.`);
   const match = text.match(/^(?:([a-z]+)\s+)?(\d{1,14}|\d{1,3}(?:,\d{3}){1,4})(?:\.(\d{1,4}))?(?:\s+([a-z]+))?$/i);
   if (!match || [match[1], match[4]].some(code => code && code.toUpperCase() !== currency.toUpperCase())) return null;
   return BigInt(match[2].replaceAll(',', '')) * 10000n + BigInt((match[3] || '').padEnd(4, '0'));
@@ -242,13 +250,19 @@ function costAmount(amount) {
 }
 
 function fullCostSummary(record, values) {
-  const charges = packagingCostFields.map(([key, label]) => ({ label, amount: unitCost(values[key], record.currency) }));
-  const missing = charges.filter(charge => charge.amount === null);
-  if (missing.length) return `<p>Confirm per-unit amounts for ${esc(missing.map(charge => charge.label.toLowerCase()).join(', '))}.</p>`;
-  const packaging = charges.reduce((total, charge) => total + charge.amount, 0n);
+  const charges = productCostFields(record).map(([key, label]) => {
+    const value = String(values[key] ?? '').trim();
+    const applicable = key !== 'spec_silicone_cover_price' || record.spec_silicone_cover_included !== 'No';
+    return { label, amount: value ? unitCost(value, record.currency) : applicable ? null : 0n, invalid: Boolean(value) };
+  });
+  const pending = charges.filter(charge => charge.amount === null);
+  const invalid = pending.filter(charge => charge.invalid);
+  const packaging = charges.reduce((total, charge) => total + (charge.amount ?? 0n), 0n);
   const sharedPrice = record.unitPrice;
   const items = record.series_items?.length ? record.series_items : [{ model: record.name }];
-  return `<p>Packaging per unit <strong>${esc(record.currency)} ${costAmount(packaging)}</strong></p>
+  return `<p>Entered ${record.template === 'tws' ? 'packaging and casing' : 'packaging'} per unit <strong>${esc(record.currency)} ${costAmount(packaging)}</strong></p>
+    ${pending.length ? '<p><strong>Partial total</strong> · Some charges are unconfirmed. Enter 0 for any that do not apply.</p>' : ''}
+    ${invalid.length ? `<p>Check the per-unit amounts for ${esc(invalid.map(charge => charge.label.toLowerCase()).join(', '))}.</p>` : ''}
     <ul>${items.map(item => {
       const price = unitCost(item.unit_price ?? sharedPrice, record.currency);
       return `<li>${item.model ? `<span>${esc(item.model)}</span> ` : ''}<strong>${price === null ? 'Product unit price needed' : `${esc(record.currency)} ${costAmount(price + packaging)}`}</strong>
@@ -258,11 +272,11 @@ function fullCostSummary(record, values) {
 
 function packagingCosts(record) {
   return `<section class="panel product-cost"><h2>Product cost breakdown</h2>
-    <p>Enter each separate charge per product in ${esc(record.currency)}. Enter 0 for a charge that does not apply or is already included in another line.</p>
-    <form id="packagingCostForm"><div class="spec-grid">${packagingCostFields.map(([key, label]) =>
+    <p>Enter each charge per product in ${esc(record.currency)}. Use 0 when a charge does not apply or is included in another line.</p>
+    <form id="packagingCostForm" data-currency="${esc(record.currency)}"><div class="spec-grid">${productCostFields(record).map(([key, label]) =>
       `<label>${label}<input name="${key}" inputmode="decimal" maxlength="40" value="${esc(record[key])}" placeholder="e.g. 0.025"></label>`).join('')}</div>
       <p id="packagingCostStatus" role="status" hidden></p>
-      <button type="submit" class="secondary" ${Workspace.connected ? '' : 'disabled'}>Save packaging costs</button>
+      <button type="submit" class="secondary" ${Workspace.connected ? '' : 'disabled'}>Save product costs</button>
     </form>
     <div class="full-product-cost"><h3>Full cost per unit</h3><div id="fullCostSummary" aria-live="polite">${fullCostSummary(record, record)}</div></div>
   </section>`;
@@ -288,7 +302,6 @@ function technicalFields(templateId,record){
       textField(record,'spec_chip','Chip used (supplier-provided)','Manufacturer and chip model'),
       `<label id="twsBudField">TWS bud configuration<select name="spec_tws_bud_configuration"><option value="">Select…</option>${['WITH BUDS','WITHOUT BUDS'].map(option=>`<option ${record?.spec_tws_bud_configuration===option?'selected':''}>${option}</option>`).join('')}</select></label>`,
       selectField(record,'spec_silicone_cover_included','Silicone cover included?',['Yes','No','To confirm']),
-      textField(record,'spec_silicone_cover_price','Silicone cover price','Enter price and currency'),
       textField(record,'spec_silicone_cover_colours','Silicone cover colours','Available colours'),
       selectField(record,'spec_hook_included','Hook included?',['Yes','No','To confirm']),
       selectField(record,'spec_anc','ANC',['Included','Not included','To confirm']),
@@ -999,10 +1012,11 @@ async function manageDocument(record, trigger) {
 document.body.addEventListener('input', event => {
   if (event.target.id === 'historyQuery') searchHistory(event.target.value);
   const form = event.target.form;
-  if (form?.id === 'packagingCostForm' && current()) {
-    form.dataset.dirty = packagingCostFields.some(([key]) => form.elements[key].value !== form.elements[key].defaultValue) ? 'true' : '';
+  const record = current();
+  if (form?.id === 'packagingCostForm' && record) {
+    form.dataset.dirty = productCostFields(record).some(([key]) => form.elements[key].value !== form.elements[key].defaultValue) ? 'true' : '';
     $('packagingCostStatus').hidden = true;
-    $('fullCostSummary').innerHTML = fullCostSummary(current(), Object.fromEntries(new FormData(form)));
+    $('fullCostSummary').innerHTML = fullCostSummary(record, Object.fromEntries(new FormData(form)));
   }
 });
 
@@ -1013,8 +1027,13 @@ document.body.addEventListener('submit', event => {
   const record = current();
   if (!record || Workspace.busy || !Workspace.connected) return;
   const status = $('packagingCostStatus');
-  const packaging = {};
-  for (const [key, label] of packagingCostFields) {
+  const fields = { packaging: {}, specifications: {} };
+  if (form.dataset.currency !== record.currency) {
+    status.textContent = 'The order currency changed. Reopen the workflow to review the amounts before saving.';
+    status.hidden = false;
+    return;
+  }
+  for (const [key, label] of productCostFields(record)) {
     const input = form.elements[key];
     if (input.value === input.defaultValue) continue;
     const value = input.value.trim();
@@ -1030,15 +1049,35 @@ document.body.addEventListener('submit', event => {
       status.hidden = false;
       return;
     }
-    packaging[key] = value ? `${record.currency} ${costAmount(amount)}` : '';
+    const destination = key.startsWith('spec_') ? fields.specifications : fields.packaging;
+    destination[key] = value ? `${record.currency} ${costAmount(amount)}` : '';
   }
-  if (!Object.keys(packaging).length) return;
-  void Workspace.run(async () => {
-    await Workspace.command({ action: 'edit', po_id: record.id, expected_revision: record.revision, fields: { packaging } });
-    delete form.dataset.dirty;
-  }, message => {
-    status.textContent = message;
+  const changes = Object.entries({ ...fields.packaging, ...fields.specifications });
+  if (!changes.length) {
+    status.textContent = 'No unsaved cost changes.';
     status.hidden = false;
+    return;
+  }
+  void Workspace.run(async () => {
+    const saved = await Workspace.command({ action: 'edit', po_id: record.id, expected_revision: record.revision, fields });
+    if (!saved || changes.some(([key, value]) => saved[key] !== value)) {
+      throw new Error('Could not confirm the saved costs. Sync the order before trying again.');
+    }
+    for (const [key, value] of changes) form.elements[key].defaultValue = value;
+    delete form.dataset.dirty;
+    status.textContent = 'Product costs saved.';
+    status.hidden = false;
+  }, message => {
+    const announcement = $('packagingCostStatus') || status;
+    announcement.textContent = message;
+    announcement.hidden = false;
+  }).then(saved => {
+    if (!saved || current()?.id !== record.id) return;
+    const announcement = $('packagingCostStatus');
+    if (announcement) {
+      announcement.textContent = 'Product costs saved.';
+      announcement.hidden = false;
+    }
   });
 });
 
