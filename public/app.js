@@ -142,13 +142,18 @@ function seriesSummary(record) {
   if (!items.length) return '';
   const withQuantity = items.filter(item => item.quantity !== null);
   const subtotal = withQuantity.reduce((sum, item) => sum + item.quantity, 0);
-  return `<section class="panel series-summary"><h2>Series items</h2>
+  const { packaging, pending } = productCharges(record, record);
+  return `<section class="panel series-summary" id="seriesSummary"><h2>Series items</h2>
     <p>${items.length} items share this PO, its specifications, and workflow.${withQuantity.length ?
       ` ${withQuantity.length === items.length ? 'Total item quantity' : 'Quantity recorded so far'}: ${subtotal.toLocaleString()}.` : ''}</p>
-    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Unit price</th><th>Packaging</th><th>Notes</th></tr></thead>
-    <tbody>${items.map(item => `<tr><th scope="row">${esc(item.model)}</th><td>${esc(item.sku || '—')}</td><td>${esc(item.colour || '—')}</td>
-      <td>${esc(item.quantity ?? '—')}</td><td>${esc(item.unit_price == null ? '—' : record.currency + ' ' + item.unit_price.toFixed(2))}</td>
-      <td>${esc(item.packaging || '—')}</td><td>${esc(item.notes || '—')}</td></tr>`).join('')}</tbody></table></div></section>`;
+    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Base unit price</th><th>Full cost per unit</th><th>Packaging</th><th>Notes</th></tr></thead>
+    <tbody>${items.map(item => {
+      const base = modelUnitCost(record, item);
+      return `<tr><th scope="row">${esc(item.model)}</th><td>${esc(item.sku || '—')}</td><td>${esc(item.colour || '—')}</td>
+      <td>${esc(item.quantity ?? '—')}</td><td>${base === null ? '—' : displayUnitCost(record, base)}</td>
+      <td class="series-unit-cost">${base === null ? 'Base price needed' : `<strong>${displayUnitCost(record, base + packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`}</td>
+      <td>${esc(item.packaging || '—')}</td><td>${esc(item.notes || '—')}</td></tr>`;
+    }).join('')}</tbody></table></div></section>`;
 }
 
 function documentTargets(record) {
@@ -249,24 +254,32 @@ function costAmount(amount) {
   return `${amount / 10000n}.${decimals}`;
 }
 
-function fullCostSummary(record, values) {
+function productCharges(record, values) {
   const charges = productCostFields(record).map(([key, label]) => {
     const value = String(values[key] ?? '').trim();
     const applicable = key !== 'spec_silicone_cover_price' || record.spec_silicone_cover_included !== 'No';
     return { label, amount: value ? unitCost(value, record.currency) : applicable ? null : 0n, invalid: Boolean(value) };
   });
-  const pending = charges.filter(charge => charge.amount === null);
+  return {
+    pending: charges.filter(charge => charge.amount === null),
+    packaging: charges.reduce((total, charge) => total + (charge.amount ?? 0n), 0n)
+  };
+}
+
+const modelUnitCost = (record, item) => unitCost(item.unit_price ?? record.unitPrice, record.currency);
+const displayUnitCost = (record, cost) => `${esc(record.currency)} ${costAmount(cost)}`;
+
+function fullCostSummary(record, values) {
+  const { packaging, pending } = productCharges(record, values);
   const invalid = pending.filter(charge => charge.invalid);
-  const packaging = charges.reduce((total, charge) => total + (charge.amount ?? 0n), 0n);
-  const sharedPrice = record.unitPrice;
   const items = record.series_items?.length ? record.series_items : [{ model: record.name }];
-  return `<p>Entered ${record.template === 'tws' ? 'packaging and casing' : 'packaging'} per unit <strong>${esc(record.currency)} ${costAmount(packaging)}</strong></p>
+  return `<p>Entered ${record.template === 'tws' ? 'packaging and casing' : 'packaging'} per unit <strong>${displayUnitCost(record, packaging)}</strong></p>
     ${pending.length ? '<p><strong>Partial total</strong> · Some charges are unconfirmed. Enter 0 for any that do not apply.</p>' : ''}
     ${invalid.length ? `<p>Check the per-unit amounts for ${esc(invalid.map(charge => charge.label.toLowerCase()).join(', '))}.</p>` : ''}
     <ul>${items.map(item => {
-      const price = unitCost(item.unit_price ?? sharedPrice, record.currency);
-      return `<li>${item.model ? `<span>${esc(item.model)}</span> ` : ''}<strong>${price === null ? 'Product unit price needed' : `${esc(record.currency)} ${costAmount(price + packaging)}`}</strong>
-        ${price === null ? '' : `<small>Product unit price ${esc(record.currency)} ${costAmount(price)}</small>`}</li>`;
+      const price = modelUnitCost(record, item);
+      return `<li>${item.model ? `<span>${esc(item.model)}</span> ` : ''}<strong>${price === null ? 'Product unit price needed' : displayUnitCost(record, price + packaging)}</strong>
+        ${price === null ? '' : `<small>Base unit price ${displayUnitCost(record, price)}</small>`}</li>`;
     }).join('')}</ul>`;
 }
 
@@ -815,6 +828,8 @@ function updateWorkspaceRecords(records) {
     setHeader();
     if ($('documentFiles')?.files.length || $('packagingCostForm')?.dataset.dirty) {
       const costForm = $('packagingCostForm');
+      const series = $('seriesSummary');
+      if (series) series.outerHTML = seriesSummary(current());
       if (costForm.dataset.dirty) {
         $('fullCostSummary').innerHTML = fullCostSummary(current(), Object.fromEntries(new FormData(costForm)));
         costForm.querySelector('button[type="submit"]').disabled = !Workspace.connected;
@@ -1027,6 +1042,7 @@ document.body.addEventListener('submit', event => {
   const record = current();
   if (!record || Workspace.busy || !Workspace.connected) return;
   const status = $('packagingCostStatus');
+  status.dataset.state = 'error';
   const fields = { packaging: {}, specifications: {} };
   if (form.dataset.currency !== record.currency) {
     status.textContent = 'The order currency changed. Reopen the workflow to review the amounts before saving.';
@@ -1054,7 +1070,8 @@ document.body.addEventListener('submit', event => {
   }
   const changes = Object.entries({ ...fields.packaging, ...fields.specifications });
   if (!changes.length) {
-    status.textContent = 'No unsaved cost changes.';
+    status.textContent = 'The displayed costs are already saved.';
+    status.dataset.state = 'saved';
     status.hidden = false;
     return;
   }
@@ -1065,17 +1082,17 @@ document.body.addEventListener('submit', event => {
     }
     for (const [key, value] of changes) form.elements[key].defaultValue = value;
     delete form.dataset.dirty;
-    status.textContent = 'Product costs saved.';
-    status.hidden = false;
   }, message => {
     const announcement = $('packagingCostStatus') || status;
     announcement.textContent = message;
+    announcement.dataset.state = 'error';
     announcement.hidden = false;
   }).then(saved => {
     if (!saved || current()?.id !== record.id) return;
     const announcement = $('packagingCostStatus');
     if (announcement) {
       announcement.textContent = 'Product costs saved.';
+      announcement.dataset.state = 'saved';
       announcement.hidden = false;
     }
   });

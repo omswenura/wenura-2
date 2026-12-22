@@ -115,7 +115,11 @@ select{width:100%;padding:11px;border:1px solid var(--border);border-radius:6px;
 .product-cost h2,.product-cost h3{font-size:16px;margin:0 0 8px}
 .product-cost form{margin-top:16px}
 .product-cost form button{margin-top:12px}
-#packagingCostStatus{margin-top:10px;color:#a32720}
+#packagingCostStatus{margin-top:10px}
+#packagingCostStatus[data-state="error"]{color:#a32720}
+#packagingCostStatus[data-state="saved"]{color:var(--green)}
+.series-unit-cost strong{white-space:nowrap}
+.series-unit-cost small{display:block;margin-top:3px;color:var(--muted)}
 .full-product-cost{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .full-product-cost ul{padding:0;list-style:none;margin:8px 0 0}
 .full-product-cost li{padding:8px 0;border-top:1px solid var(--line)}
