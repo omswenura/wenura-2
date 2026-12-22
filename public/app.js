@@ -212,7 +212,7 @@ function textField(record,name,label,placeholder=''){
   return `<label>${label}<input name="${name}" value="${esc(value)}" maxlength="160" placeholder="${placeholder}"></label>`;
 }
 function packagingSelections(record){
-  return `<div class="packaging-selections"><h3>Packaging selections</h3><p>Choose the confirmed details for this product. Changes are saved automatically.</p><div class="spec-grid">
+  return `<div class="packaging-selections" id="packagingSelections"><h3>Packaging selections</h3><p>Selection changes save automatically.</p><div class="spec-grid">
     ${selectField(record,'packaging_design','Packaging design',['Supplier-designed','Own-brand','To confirm'])}
     ${selectField(record,'packaging_weight','Paper weight',['350g','375g','400g','450g','700g','725g','750g','To confirm'])}
     ${selectField(record,'packaging_paper','Paper / finish',['Glossy','Matte','Vietnam paper','Silver paper','Other','To confirm'])}
@@ -284,14 +284,14 @@ function fullCostSummary(record, values) {
 }
 
 function packagingCosts(record) {
-  return `<section class="panel product-cost"><h2>Product cost breakdown</h2>
+  return `<section class="product-cost" id="productCosts"><h4>Product cost breakdown</h4>
     <p>Enter each charge per product in ${esc(record.currency)}. Use 0 when a charge does not apply or is included in another line.</p>
     <form id="packagingCostForm" data-currency="${esc(record.currency)}"><div class="spec-grid">${productCostFields(record).map(([key, label]) =>
       `<label>${label}<input name="${key}" inputmode="decimal" maxlength="40" value="${esc(record[key])}" placeholder="e.g. 0.025"></label>`).join('')}</div>
       <p id="packagingCostStatus" role="status" hidden></p>
       <button type="submit" class="secondary" ${Workspace.connected ? '' : 'disabled'}>Save product costs</button>
     </form>
-    <div class="full-product-cost"><h3>Full cost per unit</h3><div id="fullCostSummary" aria-live="polite">${fullCostSummary(record, record)}</div></div>
+    <div class="full-product-cost"><h4>Full cost per unit</h4><div id="fullCostSummary" aria-live="polite">${fullCostSummary(record, record)}</div></div>
   </section>`;
 }
 function technicalFields(templateId,record){
@@ -572,15 +572,24 @@ function renderWorkflowTasks(record, item = progress(record)) {
   $('workflowRemaining').setAttribute('aria-pressed', String(remainingOnly));
   $('workflowAll').setAttribute('aria-pressed', String(!remainingOnly));
   const groups = workflowTaskGroups(item.flow, remainingOnly ? item.remaining : item.flow.steps);
+  const packagingGroup = remainingOnly ? null : groups.find(group => ['Packaging', 'Mandatory packaging'].includes(group.title));
+  const costSection = $('productCosts');
+  const costStorage = $('workflowCostStorage');
+  // Keep the form and any unsaved inputs when the workflow steps are refreshed or filtered.
+  costStorage.append(costSection);
   $('workflowTasks').innerHTML = groups.length ? groups.map(({ title, start, end, steps }) => `
     <section class="workflow-group"><header>${start === 'other' ? '' : `<span>${String(start).padStart(2,'0')}–${String(end).padStart(2,'0')}</span>`}
       <h2>${esc(title)}</h2>${remainingOnly ? `<small>${steps.length} remaining</small>` : ''}</header>
-      ${!remainingOnly && ['Packaging', 'Mandatory packaging'].includes(title) ? packagingSelections(record) : ''}
+      ${packagingGroup?.start === start ? packagingSelections(record) : ''}
       ${steps.map(step => `<label class="step ${record.done[step.id] ? 'complete' : ''}">
         <input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id] ? 'checked' : ''}>
         <span class="step-number">${String(step.number).padStart(2,'0')}</span>
         <span>${esc(step.label)}${step.label === stickerStepLabel ? `<small class="sticker-estimate">${esc(stickerEstimate(record.quantity, record.series_items?.map(item => item.quantity)))}</small>` : ''}${record.template === 'charger' && step.number === 14 ? '<small>Sticker work starts after supplier confirmation and can run in parallel.</small>' : ''}${record.template === 'charger' && step.number === 28 ? '<small>Company-supplied packaging must arrive before manufacturing completion.</small>' : ''}</span>
       </label>`).join('')}</section>`).join('') : '<p class="workflow-empty">All workflow tasks are checked.</p>';
+  if (!remainingOnly) {
+    if (!packagingGroup) $('workflowTasks').insertAdjacentHTML('afterbegin', '<section class="packaging-selections" id="packagingSelections"><h3>Packaging selections</h3></section>');
+    $('packagingSelections').append(costSection);
+  }
 }
 
 function workflow(record){
@@ -594,7 +603,7 @@ function workflow(record){
   </div>
   <div id="workflowExtras"><section class="completion-panel"><div><strong>Status: ${record.completed?'Completed':'In progress'}</strong><p>${record.completed?'Unchecked tasks remain visible below.':'You can confirm completion even if some tasks remain unchecked.'}</p></div><button type="button" class="${record.completed?'secondary':'primary'}" data-action="${record.completed?'reopen-product':'complete-product'}">${record.completed?'Reopen product':'Mark product completed'}</button></section>
   <div class="workflow-actions"><button type="button" class="delete-record" data-action="delete-record">Remove workflow</button></div>
-  ${seriesSummary(record)}${packagingCosts(record)}${documentPanel(record)}</div><section class="steps-panel" id="workflowTasks"></section>`;
+  ${seriesSummary(record)}${documentPanel(record)}</div><div id="workflowCostStorage" hidden>${packagingCosts(record)}</div><section class="steps-panel" id="workflowTasks"></section>`;
   renderWorkflowTasks(record, item);
 }
 function references(){
@@ -1180,7 +1189,7 @@ document.body.addEventListener('change', event => {
       kind: 'step', id: crypto.randomUUID(),
       command: { action: 'set_step', po_id: record.id, step_id: step, marked, expected_marked: expected }
     }]));
-  } else if (field.closest('.packaging-selections') && field.name.startsWith('packaging_')) {
+  } else if (field.form?.id !== 'packagingCostForm' && field.closest('.packaging-selections') && field.name.startsWith('packaging_')) {
     const value = field.value;
     field.value = record[field.name] || '';
     void Workspace.run(() => Workspace.command({ action: 'edit', po_id: record.id,
