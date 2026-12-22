@@ -215,11 +215,57 @@ function packagingSelections(record){
     ${selectField(record,'packaging_embossing','Embossing',['Yes','No','To confirm'])}
     ${selectField(record,'packaging_printing','Printing',['Pantone','CMYK','Other','To confirm'])}
     ${selectField(record,'packaging_hook','Plastic hook',['OMS red','EXPERT blue','Not applicable','To confirm'])}
-    ${textField(record,'packaging_package_cost','Package cost','Enter amount and currency, e.g. USD 0.25 per unit')}
-    ${textField(record,'packaging_hook_cost','Packing-hook cost','Enter amount and currency, e.g. USD 0.03 per hook')}
     ${selectField(record,'packaging_quote_comparison','Like-for-like quotation comparison',['Completed','Not yet completed','Not applicable'])}
     ${textField(record,'packaging_quote_details','Quotation comparison details','Prices, supplier and reference')}
   </div></div>`;
+}
+
+const packagingCostFields = [
+  ['packaging_package_cost', 'Packing cost'],
+  ['packaging_uv_cost', 'UV coating'],
+  ['packaging_hook_cost', 'Hooks'],
+  ['packaging_lamination_cost', 'Lamination'],
+  ['packaging_individual_cost', 'Individual packaging'],
+  ['packaging_manual_cost', 'User manual']
+];
+
+function unitCost(value, currency) {
+  const text = String(value ?? '').trim().replace(/\s+per\s+(unit|product|piece)$/i, '');
+  const match = text.match(/^(?:([a-z]+)\s+)?(\d{1,14}|\d{1,3}(?:,\d{3}){1,4})(?:\.(\d{1,4}))?(?:\s+([a-z]+))?$/i);
+  if (!match || [match[1], match[4]].some(code => code && code.toUpperCase() !== currency.toUpperCase())) return null;
+  return BigInt(match[2].replaceAll(',', '')) * 10000n + BigInt((match[3] || '').padEnd(4, '0'));
+}
+
+function costAmount(amount) {
+  const decimals = String(amount % 10000n).padStart(4, '0').replace(/0{1,2}$/, '');
+  return `${amount / 10000n}.${decimals}`;
+}
+
+function fullCostSummary(record, values) {
+  const charges = packagingCostFields.map(([key, label]) => ({ label, amount: unitCost(values[key], record.currency) }));
+  const missing = charges.filter(charge => charge.amount === null);
+  if (missing.length) return `<p>Confirm per-unit amounts for ${esc(missing.map(charge => charge.label.toLowerCase()).join(', '))}.</p>`;
+  const packaging = charges.reduce((total, charge) => total + charge.amount, 0n);
+  const sharedPrice = record.unitPrice;
+  const items = record.series_items?.length ? record.series_items : [{ model: record.name }];
+  return `<p>Packaging per unit <strong>${esc(record.currency)} ${costAmount(packaging)}</strong></p>
+    <ul>${items.map(item => {
+      const price = unitCost(item.unit_price ?? sharedPrice, record.currency);
+      return `<li>${item.model ? `<span>${esc(item.model)}</span> ` : ''}<strong>${price === null ? 'Product unit price needed' : `${esc(record.currency)} ${costAmount(price + packaging)}`}</strong>
+        ${price === null ? '' : `<small>Product unit price ${esc(record.currency)} ${costAmount(price)}</small>`}</li>`;
+    }).join('')}</ul>`;
+}
+
+function packagingCosts(record) {
+  return `<section class="panel product-cost"><h2>Product cost breakdown</h2>
+    <p>Enter each separate charge per product in ${esc(record.currency)}. Enter 0 for a charge that does not apply or is already included in another line.</p>
+    <form id="packagingCostForm"><div class="spec-grid">${packagingCostFields.map(([key, label]) =>
+      `<label>${label}<input name="${key}" inputmode="decimal" maxlength="40" value="${esc(record[key])}" placeholder="e.g. 0.025"></label>`).join('')}</div>
+      <p id="packagingCostStatus" role="status" hidden></p>
+      <button type="submit" class="secondary" ${Workspace.connected ? '' : 'disabled'}>Save packaging costs</button>
+    </form>
+    <div class="full-product-cost"><h3>Full cost per unit</h3><div id="fullCostSummary" aria-live="polite">${fullCostSummary(record, record)}</div></div>
+  </section>`;
 }
 function technicalFields(templateId,record){
   const fields={
@@ -348,7 +394,7 @@ function setup(templateId,record=null){
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'Checking the next PO number…'}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Supplier<input name="supplier" list="supplierOptions" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Choose or type a supplier" autocomplete="off"><datalist id="supplierOptions"></datalist></label>
-  <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice||'')}" placeholder="e.g. 4.50"></label>
+  <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice ?? '')}" placeholder="e.g. 4.50"></label>
   <label>Currency<select name="currency">${['USD','LKR','AED','CNY','Other'].map(item=>`<option ${(record?.currency||'USD')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Minimum order quantity (MOQ)<input name="moq" type="number" min="1" value="${esc(record?.moq||'')}" placeholder="Supplier MOQ"></label>
   <label>Manufacturing country<input name="manufacturingCountry" value="${esc(record?.manufacturingCountry||'')}" maxlength="80" placeholder="e.g. China"></label>
@@ -522,7 +568,7 @@ function workflow(record){
   </div>
   <div id="workflowExtras"><section class="completion-panel"><div><strong>Status: ${record.completed?'Completed':'In progress'}</strong><p>${record.completed?'Unchecked tasks remain visible below.':'You can confirm completion even if some tasks remain unchecked.'}</p></div><button type="button" class="${record.completed?'secondary':'primary'}" data-action="${record.completed?'reopen-product':'complete-product'}">${record.completed?'Reopen product':'Mark product completed'}</button></section>
   <div class="workflow-actions"><button type="button" class="delete-record" data-action="delete-record">Remove workflow</button></div>
-  ${seriesSummary(record)}${documentPanel(record)}</div><section class="steps-panel" id="workflowTasks"></section>`;
+  ${seriesSummary(record)}${packagingCosts(record)}${documentPanel(record)}</div><section class="steps-panel" id="workflowTasks"></section>`;
   renderWorkflowTasks(record, item);
 }
 function references(){
@@ -754,7 +800,14 @@ function updateWorkspaceRecords(records) {
   if (state.view === 'workflow' && current()) {
     // Refresh the workflow without discarding files the user is still selecting.
     setHeader();
-    if ($('documentFiles')?.files.length) renderWorkflowTasks(current());
+    if ($('documentFiles')?.files.length || $('packagingCostForm')?.dataset.dirty) {
+      const costForm = $('packagingCostForm');
+      if (costForm.dataset.dirty) {
+        $('fullCostSummary').innerHTML = fullCostSummary(current(), Object.fromEntries(new FormData(costForm)));
+        costForm.querySelector('button[type="submit"]').disabled = !Workspace.connected;
+      }
+      renderWorkflowTasks(current());
+    }
     else workflow(current());
     return;
   }
@@ -945,6 +998,48 @@ async function manageDocument(record, trigger) {
 
 document.body.addEventListener('input', event => {
   if (event.target.id === 'historyQuery') searchHistory(event.target.value);
+  const form = event.target.form;
+  if (form?.id === 'packagingCostForm' && current()) {
+    form.dataset.dirty = packagingCostFields.some(([key]) => form.elements[key].value !== form.elements[key].defaultValue) ? 'true' : '';
+    $('packagingCostStatus').hidden = true;
+    $('fullCostSummary').innerHTML = fullCostSummary(current(), Object.fromEntries(new FormData(form)));
+  }
+});
+
+document.body.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.id !== 'packagingCostForm') return;
+  event.preventDefault();
+  const record = current();
+  if (!record || Workspace.busy || !Workspace.connected) return;
+  const status = $('packagingCostStatus');
+  const packaging = {};
+  for (const [key, label] of packagingCostFields) {
+    const input = form.elements[key];
+    if (input.value === input.defaultValue) continue;
+    const value = input.value.trim();
+    const amount = unitCost(value, record.currency);
+    if (value && amount === null) {
+      status.textContent = `${label} needs a per-unit amount in ${record.currency} with up to four decimal places.`;
+      status.hidden = false;
+      input.focus();
+      return;
+    }
+    if (input.defaultValue !== String(record[key] ?? '')) {
+      status.textContent = `${label} changed on another device. Reopen the workflow to review the saved cost.`;
+      status.hidden = false;
+      return;
+    }
+    packaging[key] = value ? `${record.currency} ${costAmount(amount)}` : '';
+  }
+  if (!Object.keys(packaging).length) return;
+  void Workspace.run(async () => {
+    await Workspace.command({ action: 'edit', po_id: record.id, expected_revision: record.revision, fields: { packaging } });
+    delete form.dataset.dirty;
+  }, message => {
+    status.textContent = message;
+    status.hidden = false;
+  });
 });
 
 $('documentPreview').addEventListener('close', () => {

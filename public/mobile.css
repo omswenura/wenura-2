@@ -111,6 +111,16 @@ select{width:100%;padding:11px;border:1px solid var(--border);border-radius:6px;
 .workflow-task-filter [aria-pressed="true"]{color:#fff;background:var(--forest);border-color:var(--forest)}
 .workflow-group header small{font-size:11px;color:var(--muted);margin-left:auto}
 .workflow-empty{padding:14px 18px;margin:0;font-size:13px}
+.product-cost{padding:20px;margin-bottom:20px}
+.product-cost h2,.product-cost h3{font-size:16px;margin:0 0 8px}
+.product-cost form{margin-top:16px}
+.product-cost form button{margin-top:12px}
+#packagingCostStatus{margin-top:10px;color:#a32720}
+.full-product-cost{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.full-product-cost ul{padding:0;list-style:none;margin:8px 0 0}
+.full-product-cost li{padding:8px 0;border-top:1px solid var(--line)}
+.full-product-cost li strong{margin-left:6px;font-size:16px}
+.full-product-cost li small{display:block;color:var(--muted);margin-top:4px}
 .document-search-results ul{margin:8px 0 16px;padding:0;list-style:none}
 .document-search-results li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .document-search-results small{display:block;color:var(--muted);margin-top:4px}
