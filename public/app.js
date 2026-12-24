@@ -380,7 +380,7 @@ function technicalFields(templateId,record){
 function setHeader(){
   const record=current();
   $('recordTitle').textContent=record?(record.name||`New ${template(record.template).title} record`):'Purchasing control centre';
-  $('recordMeta').textContent=record?`${record.po||'PO not assigned'} · ${record.brand} · ${record.supplier||'Supplier not recorded'}`:'Approved workflows and operational references';
+  $('recordMeta').textContent=record?[record.po||'PO not assigned',record.brand,record.supplier||'Supplier not recorded'].filter(Boolean).join(' · '):'Approved workflows and operational references';
 }
 function workflowTaskGroups(flow, steps) {
   const groups = flow.sections.map(section => ({ ...section, steps: [] }));
@@ -401,7 +401,15 @@ function remainingOrderLabel(record, count) {
   return [product, record.po || (product ? '' : 'Unnamed order'), `${count} remaining`].filter(Boolean).join(' · ');
 }
 
+function highlightNavigation(key) {
+  for (const button of document.querySelectorAll('.sidebar .nav-button')) {
+    if ((button.dataset.view || button.dataset.template) === key) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+}
+
 function dashboard(){
+  highlightNavigation('dashboard');
   const flows = Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
   const remaining = incomplete.reduce((total, order) => total + order.count, 0);
@@ -440,6 +448,7 @@ function dashboard(){
 
 }
 function setup(templateId,record=null){
+  highlightNavigation(record?.template || templateId);
   state.view = 'setup';
   const flow=record?.workflow || template(templateId);
   const savedPackaging = record?.packagingDetails || '';
@@ -557,6 +566,7 @@ function setup(templateId,record=null){
   };
   if (!record) form.elements.template.addEventListener('change', event => {
     const category = event.target.value;
+    highlightNavigation(category);
     $('setupTitle').textContent = template(category).title;
     $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
     series.update(category);
@@ -627,6 +637,7 @@ function renderWorkflowTasks(record, item = progress(record)) {
 }
 
 function workflow(record){
+  highlightNavigation(record.template);
   state.view = 'workflow';
   const item=progress(record), flow=item.flow;
   $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">PURCHASE ORDER WORKFLOW</span><h1>${esc(flow.title)}</h1><p>${esc(record.name||'New product record')} · ${esc(record.po||'PO not assigned')} · ${flow.steps.length} approved steps</p></div><button class="primary" data-action="edit">Edit details</button></section>
@@ -641,6 +652,7 @@ function workflow(record){
   renderWorkflowTasks(record, item);
 }
 function references(){
+  highlightNavigation('references');
   $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">MASTER REFERENCE</span><h1>Operating controls</h1><p>Universal controls support each product workflow; they do not replace approved step numbers.</p></div></section>
   <div class="reference-grid"><section class="panel"><div class="panel-head"><h2>Universal purchasing & packaging</h2><span class="pill">${Workflow.universal.length} REFERENCES</span></div><div class="reference-list">${Workflow.universal.map(([code,label])=>`<div><b>${code}</b><span>${label}</span></div>`).join('')}</div></section><section class="panel"><div class="panel-head"><h2>Packaging standards</h2><span class="pill">CONFIRMED</span></div><ul class="tight"><li>Supplier-designed or own-brand packaging is selected per product.</li><li>Weights: 350g, 375g, 400g, 450g, 700g, 725g, 750g.</li><li>Glossy, matte, Vietnam or silver paper; UV/embossing where applicable.</li><li>Pantone preferred; CMYK otherwise. Plastic hooks: OMS red, EXPERT blue.</li><li>Compare quotations against like-for-like references before approval.</li></ul></section><section class="panel wide"><div class="panel-head"><h2>Packaging dimensions</h2><span class="pill">MM · ORDER UNCONFIRMED</span></div><table><thead><tr><th>Category</th><th>Dimensions</th><th>Remark</th></tr></thead><tbody>${Workflow.packaging.map(row=>`<tr><td>${row[0]}</td><td>${row[1]} mm</td><td>${row[2]}</td></tr>`).join('')}</tbody></table><p class="table-note">Dimension order has not been confirmed. The duplicate Charger row is retained from the original chart.</p></section><section class="panel wide"><div class="panel-head"><h2>Payment, shipping & cargo controls</h2><span class="pill">UNIVERSAL</span></div><ol class="tight"><li>Confirm production and packing; settle outstanding balance unless an explicitly agreed early-dispatch exception applies.</li><li>Obtain the original packing list, request Boss’s shipping mark, verify its application, and obtain the updated packing list.</li><li>Use the Boss-confirmed cargo address, verify delivery to the correct facility, and collect the cargo slip as receipt evidence.</li></ol></section></div><section class="panel catalogue"><div class="panel-head"><h2>Product portfolio</h2><span class="pill">${Workflow.catalogue.length} CATEGORIES</span></div>${Workflow.catalogue.map(name=>`<span>${name}${({'Phone chargers':' · 37 steps','Phone cables':' · 23 steps','TWS / OWS':' · 37 steps'}[name]||' · workflow pending')}</span>`).join('')}</section>`;
 }

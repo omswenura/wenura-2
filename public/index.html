@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#153c37">
+  <meta name="theme-color" content="#1c1b1c">
   <meta name="description" content="Purchasing and manufacturing control centre for product workflows, packaging, payments and cargo.">
   <title>Wenura · Purchasing Control</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -51,7 +51,8 @@
       </form>
     </dialog>
     <section id="workspaceAccess" class="panel workspace-access" aria-labelledby="signInTitle">
-      <h1 id="signInTitle">Sign in to Wenura</h1>
+      <div class="access-art"><img src="oms.png" alt="OMS — Connect with confidence"></div>
+      <div class="access-fields"><h1 id="signInTitle">Sign in to Wenura</h1>
       <form id="workspaceLogin">
         <label>Email<input type="email" name="email" autocomplete="username" required></label>
         <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
@@ -64,7 +65,7 @@
           <button class="secondary">Unlock</button>
         </form>
       </details>
-      <button type="button" class="secondary" id="forgetDevice" hidden>Remove offline data from this device</button>
+      <button type="button" class="secondary" id="forgetDevice" hidden>Remove offline data from this device</button></div>
     </section>
     <div id="workspaceApp" hidden>
     <section class="record-banner"><div><strong id="recordTitle">Purchasing control centre</strong><small id="recordMeta">Approved workflows and operational references</small></div><button class="new-small" data-action="new">＋ New PO</button></section>
