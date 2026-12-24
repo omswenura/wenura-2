@@ -408,7 +408,9 @@ function dashboard(){
   const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇' };
   $('screen').innerHTML=`<div class="overview-dashboard">
   <section class="overview-hero" aria-labelledby="overview-title">
-    <div class="overview-hero-copy"><h1 id="overview-title">Purchasing overview</h1>
+    <div class="overview-hero-copy">
+      <img class="overview-oms" src="oms.png" width="812" height="375" alt="OMS — Connect with confidence">
+      <h1 id="overview-title">Purchasing overview</h1>
       <button type="button" class="primary overview-create" data-action="setup">＋ New purchase order</button>
       <dl class="overview-totals">
         <div><dt>Active orders</dt><dd>${state.records.length.toLocaleString()}</dd></div>
@@ -416,7 +418,14 @@ function dashboard(){
         <div><dt>Tasks remaining</dt><dd>${remaining.toLocaleString()}</dd></div>
       </dl>
     </div>
-    <img class="overview-hero-photo" src="dashboard-products.jpg" width="1000" height="667" alt="">
+    <div class="overview-showcase">
+      <img class="overview-hero-photo" src="oms-collection.jpg" width="1536" height="1024" alt="OMS OM321B neckband, Black Vision case, X45 PRO charger, CB201 cable, T34 earbuds and X-PERT AC10 earbuds">
+      <div class="overview-brands" role="group" aria-label="Other brands">
+        <img src="x-pert.png" alt="X-PERT">
+        <img src="onesam.png" alt="ONESAM">
+        <strong>HOTTU</strong>
+      </div>
+    </div>
   </section>
   <div class="overview-tools">
   <section class="panel overview-pending"><h2 id="remainingOrdersTitle">Remaining workflow tasks</h2>
@@ -428,6 +437,7 @@ function dashboard(){
   <section class="overview-workflows" aria-labelledby="overview-workflow-title"><h2 id="overview-workflow-title">New order workflows</h2><div class="overview-workflow-grid">${flows.map(([id,flow])=>`<button type="button" class="overview-workflow-card" data-setup="${esc(id)}"><span class="overview-workflow-icon" aria-hidden="true">${workflowIcons[id] || '◇'}</span><span><strong>${esc(flow.title)}</strong><small>${flow.steps.length} steps</small></span><span class="overview-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>
   <aside class="overview-reference-card"><div><h2>Master reference</h2><p>Packaging, stickers, payment and cargo controls</p></div><button type="button" class="secondary" data-view="references">View references →</button></aside>
   </div>`;
+
 }
 function setup(templateId,record=null){
   state.view = 'setup';
