@@ -402,16 +402,32 @@ function remainingOrderLabel(record, count) {
 }
 
 function dashboard(){
-  const flows=Object.entries(Workflow.templates);
+  const flows = Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
-  $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
-  <section class="panel remaining-tasks"><h2 id="remainingOrdersTitle">Remaining workflow tasks</h2>
-  ${incomplete.length ? `<select id="remainingOrder" aria-labelledby="remainingOrdersTitle">
+  const remaining = incomplete.reduce((total, order) => total + order.count, 0);
+  const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇' };
+  $('screen').innerHTML=`<div class="overview-dashboard">
+  <section class="overview-hero" aria-labelledby="overview-title">
+    <div class="overview-hero-copy"><h1 id="overview-title">Purchasing overview</h1>
+      <button type="button" class="primary overview-create" data-action="setup">＋ New purchase order</button>
+      <dl class="overview-totals">
+        <div><dt>Active orders</dt><dd>${state.records.length.toLocaleString()}</dd></div>
+        <div><dt>Orders with pending tasks</dt><dd>${incomplete.length.toLocaleString()}</dd></div>
+        <div><dt>Tasks remaining</dt><dd>${remaining.toLocaleString()}</dd></div>
+      </dl>
+    </div>
+    <img class="overview-hero-photo" src="dashboard-products.jpg" width="1000" height="667" alt="">
+  </section>
+  <div class="overview-tools">
+  <section class="panel overview-pending"><h2 id="remainingOrdersTitle">Remaining workflow tasks</h2>
+  ${incomplete.length ? `<label for="remainingOrder">Product or purchase order</label><select id="remainingOrder">
     <option value="">Choose an incomplete PO…</option>${incomplete.map(({ record, count }) => `<option value="${esc(record.id)}">${esc(remainingOrderLabel(record, count))}</option>`).join('')}
   </select>` : '<p>No workflows with unchecked tasks.</p>'}</section>
-  <section class="panel history-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
-  <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
-  <aside class="panel reference-card overview-reference"><span class="eyebrow">MASTER REFERENCE</span><h2>Packaging, stickers, payment and cargo controls</h2><p>Use the master reference for standards that apply alongside the selected product workflow.</p><button class="link-button" data-view="references">View operating references →</button></aside>`;
+  <section class="panel history-search overview-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
+  </div>
+  <section class="overview-workflows" aria-labelledby="overview-workflow-title"><h2 id="overview-workflow-title">New order workflows</h2><div class="overview-workflow-grid">${flows.map(([id,flow])=>`<button type="button" class="overview-workflow-card" data-setup="${esc(id)}"><span class="overview-workflow-icon" aria-hidden="true">${workflowIcons[id] || '◇'}</span><span><strong>${esc(flow.title)}</strong><small>${flow.steps.length} steps</small></span><span class="overview-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>
+  <aside class="overview-reference-card"><div><h2>Master reference</h2><p>Packaging, stickers, payment and cargo controls</p></div><button type="button" class="secondary" data-view="references">View references →</button></aside>
+  </div>`;
 }
 function setup(templateId,record=null){
   state.view = 'setup';
