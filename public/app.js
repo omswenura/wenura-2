@@ -143,16 +143,22 @@ function seriesSummary(record) {
   const withQuantity = items.filter(item => item.quantity !== null);
   const subtotal = withQuantity.reduce((sum, item) => sum + item.quantity, 0);
   const { packaging, pending } = productCharges(record, record);
+  const costLabel = record.template === 'tws' ? 'Packaging &amp; casing per unit' : 'Packaging per unit';
+  const hasCost = productCostFields(record).some(([key]) => unitCost(record[key], record.currency) !== null);
+  const packagingCell = hasCost
+    ? `<strong>${displayUnitCost(record, packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`
+    : 'Not entered';
   return `<section class="panel series-summary" id="seriesSummary"><h2>Series items</h2>
     <p>${items.length} items share this PO, its specifications, and workflow.${withQuantity.length ?
       ` ${withQuantity.length === items.length ? 'Total item quantity' : 'Quantity recorded so far'}: ${subtotal.toLocaleString()}.` : ''}</p>
-    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Base unit price</th><th>Full cost per unit</th><th>Packaging</th><th>Notes</th></tr></thead>
+    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Base unit price</th><th>${costLabel}</th><th>Full cost per unit</th><th>Notes</th></tr></thead>
     <tbody>${items.map(item => {
       const base = modelUnitCost(record, item);
       return `<tr><th scope="row">${esc(item.model)}</th><td>${esc(item.sku || '—')}</td><td>${esc(item.colour || '—')}</td>
       <td>${esc(item.quantity ?? '—')}</td><td>${base === null ? '—' : displayUnitCost(record, base)}</td>
+      <td class="series-unit-cost">${packagingCell}${item.packaging ? `<small>${esc(item.packaging)}</small>` : ''}</td>
       <td class="series-unit-cost">${base === null ? 'Base price needed' : `<strong>${displayUnitCost(record, base + packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`}</td>
-      <td>${esc(item.packaging || '—')}</td><td>${esc(item.notes || '—')}</td></tr>`;
+      <td>${esc(item.notes || '—')}</td></tr>`;
     }).join('')}</tbody></table></div></section>`;
 }
 
