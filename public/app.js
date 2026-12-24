@@ -92,8 +92,8 @@ function bindSeriesForm(form, category, record) {
     modeLabel.hidden = !allowed;
     section.hidden = !isSeries;
     section.disabled = !isSeries;
-    form.elements.name.required = isSeries;
-    nameLabel.textContent = isSeries ? 'Series name' : 'Product / model';
+    form.elements.name.required = !record || isSeries;
+    nameLabel.textContent = isSeries ? 'Series name (required)' : record ? 'Product / model' : 'Product / model (required)';
     form.elements.name.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. 65W USB-C charger';
   }
   function add(item, id) {
@@ -453,14 +453,14 @@ function setup(templateId,record=null){
   const flow=record?.workflow || template(templateId);
   const savedPackaging = record?.packagingDetails || '';
   const isCustomPackaging = Boolean(savedPackaging && !packagingStyles.includes(savedPackaging));
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter what is known now. You can complete the details later.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter a product or series name. A PO number is assigned only when you save.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
   <form class="form-panel" id="setupForm"><div class="form-grid">
   <label>Workflow<select name="template" ${record?'disabled':''}>${Object.entries(Workflow.templates).map(([id,item])=>`<option value="${id}" ${(record?.template||templateId)===id?'selected':''}>${item.title} · ${item.steps.length} steps</option>`).join('')}</select>${record?`<input type="hidden" name="template" value="${esc(record.template)}">`:''}</label>
   <label id="seriesModeLabel">Order type<select id="seriesMode"><option value="single">Single product</option><option value="series" ${record?.series_items?.length ? 'selected' : ''}>Product series</option></select></label>
   <label><span id="orderNameLabel">Product / model</span><input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
-  <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'Checking the next PO number…'}</small></label>
+  <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'No number reserved.'}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Supplier<input name="supplier" list="supplierOptions" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Choose or type a supplier" autocomplete="off"><datalist id="supplierOptions"></datalist></label>
   <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice ?? '')}" placeholder="e.g. 4.50"></label>
@@ -530,24 +530,6 @@ function setup(templateId,record=null){
   };
   form.elements.packagingDetails.addEventListener('change', updatePackaging);
   updatePackaging();
-  let previewRequest = 0;
-  async function updatePoPreview(category) {
-    const request = ++previewRequest;
-    const input = form.querySelector('#poPreview');
-    const help = form.querySelector('#poHelp');
-    input.value = '';
-    help.textContent = 'Checking the next PO number…';
-    try {
-      const number = await Workspace.previewPoNumber(category);
-      if (request !== previewRequest || !form.isConnected) return;
-      input.value = number;
-      help.textContent = 'Proposed number. Confirmed when you save.';
-    } catch {
-      if (request !== previewRequest || !form.isConnected) return;
-      input.placeholder = 'Assigned on save';
-      help.textContent = 'The preview is unavailable. Your PO number will be assigned when you save.';
-    }
-  }
   const feedback = document.createElement('p');
   feedback.id = 'setupFeedback';
   feedback.setAttribute('role', 'alert');
@@ -571,13 +553,23 @@ function setup(templateId,record=null){
     $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
     series.update(category);
     bindBudField();
-    void updatePoPreview(category);
   });
   bindBudField();
-  if (!record) void updatePoPreview(templateId);
+  if (!record) {
+    const name = form.elements.name;
+    name.addEventListener('input', () => name.setCustomValidity(''));
+  }
   form.onsubmit = event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
+    if (!record) {
+      values.name = (values.name || '').trim();
+      if (!values.name) {
+        form.elements.name.setCustomValidity('Enter a product, model or series name before saving.');
+        form.elements.name.reportValidity();
+        return;
+      }
+    }
     for (const name of batteryCapacityFields) {
       if (name in values) values[name] = formatBatteryCapacity(values[name]);
     }

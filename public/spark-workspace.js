@@ -60,6 +60,9 @@
     const drive = root.WenuraDrive.create(config.driveClientId, async () => (await session())?.user.email);
 
     async function prepare(id, command) {
+      if (command.action === 'create' && (typeof command.fields?.name !== 'string' || !command.fields.name.trim())) {
+        throw error('Enter a product, model or series name before saving.', 'INVALID_ARGUMENT');
+      }
       const receiptPath = 'sparkRequests/' + id;
       const receipt = (await get(receiptPath)).data;
       const signature = JSON.stringify(command);
