@@ -300,6 +300,25 @@ api.templates.wiredheadset=wiredheadset;
 api.templates.battery=battery;
 api.templates.backcoverglass=backcoverglass;
 api.templates.temperedglass=temperedglass;
+// Stable IDs keep saved progress independent of display numbering.
+const dispatchChecks = [
+  ['materials', 'Confirm the supplier received the packaging materials, or that they handle packaging design themselves.'],
+  ['packed', 'Obtain confirmation from the supplier that packing is complete.'],
+  ['payment', 'Arrange payment to the supplier.'],
+  ['packing-list', 'Request the packing list from the supplier.'],
+  ['marks', 'Send shipping marks to the supplier only after receiving the packing list and completing payment.'],
+  ['cargo-slip', 'Once the supplier has dispatched the goods, request the cargo slip (shipping document).'],
+  ['verify', 'After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.']
+];
+for (const [category, flow] of Object.entries(api.templates)) {
+  if (category === 'temperedglass') continue;
+  const title = 'Final packing, payment & shipment';
+  const start = flow.steps.length + 1;
+  flow.sections.push({ title, start, end: start + dispatchChecks.length - 1 });
+  dispatchChecks.forEach(([key, label], index) => flow.steps.push({
+    id: category + '-dispatch-' + key, number: start + index, label, section: title
+  }));
+}
 // Keep the former 12-step sample flow available for existing local backups and tests.
 const legacyTasks=[['collect','Collect selected charger sample'],['appearance','Appearance'],['moq','Minimum order quantity (MOQ)'],['protocols','Charging protocols'],['price','Price & required quantity'],['certificate','Certificate'],['production','Production period'],['approval','Sample approved — hand over to company engineer'],['wattage','Actual wattage'],['comparison','Compare specifications with actual wattage'],['temperature','Temperature check'],['engineerProtocols','Protocol verification']];
 api.tasks=legacyTasks;

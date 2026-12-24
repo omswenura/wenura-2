@@ -1,0 +1,4059 @@
+{
+  "flows": {
+    "charger": {
+      "id": "charger@26a62fe",
+      "prefix": "CHG",
+      "definition": {
+        "title": "OMS / EXPERT Charger",
+        "version": "v3.1",
+        "sections": [
+          {
+            "title": "Selection & approvals",
+            "start": 1,
+            "end": 13
+          },
+          {
+            "title": "Order confirmation",
+            "start": 14,
+            "end": 20
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 21,
+            "end": 25
+          },
+          {
+            "title": "Packaging",
+            "start": 26,
+            "end": 44
+          },
+          {
+            "title": "Warranty stickers",
+            "start": 45,
+            "end": 50
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 51,
+            "end": 57
+          }
+        ],
+        "steps": [
+          {
+            "id": "omsexpertcharger-1",
+            "number": 1,
+            "label": "Record preliminary product selection decision",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-3",
+            "number": 3,
+            "label": "Record wattage, ports, protocols, features and certifications",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-4",
+            "number": 4,
+            "label": "Obtain charger sample",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-5",
+            "number": 5,
+            "label": "Submit sample to engineering for quality testing",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-6",
+            "number": 6,
+            "label": "Obtain engineering quality approval",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-7",
+            "number": 7,
+            "label": "Submit approved sample to Boss",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-8",
+            "number": 8,
+            "label": "Obtain Boss final product authorization",
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 9,
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 10,
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 11,
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 12,
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 13,
+            "section": "Selection & approvals"
+          },
+          {
+            "id": "omsexpertcharger-9",
+            "number": 14,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-10",
+            "number": 15,
+            "label": "Notify supplier of required quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-11",
+            "number": 16,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-12",
+            "number": 17,
+            "label": "Confirm whether a cable is included",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-13",
+            "number": 18,
+            "label": "If included, identify cable type and supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 19,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-14",
+            "number": 20,
+            "label": "Confirm charger order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "omsexpertcharger-15",
+            "number": 21,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "omsexpertcharger-16",
+            "number": 22,
+            "label": "Verify all requested specifications on invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "omsexpertcharger-17",
+            "number": 23,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "omsexpertcharger-18",
+            "number": 24,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "omsexpertcharger-19",
+            "number": 25,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "omsexpertcharger-20",
+            "number": 26,
+            "label": "Determine supplier or internal packaging responsibility",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-21",
+            "number": 27,
+            "label": "Select packaging approach",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-22",
+            "number": 28,
+            "label": "Provide product photographs to Media",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-23",
+            "number": 29,
+            "label": "Provide product code and features to Media",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-24",
+            "number": 30,
+            "label": "Obtain engineering specifications and provide to Media",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-25",
+            "number": 31,
+            "label": "Determine packaging dimensions",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-26",
+            "number": 32,
+            "label": "Request product 3D files from supplier",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-27",
+            "number": 33,
+            "label": "Forward 3D files to Media",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-28",
+            "number": 34,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-29",
+            "number": 35,
+            "label": "For internal packaging, send sample to packaging facility",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-30",
+            "number": 36,
+            "label": "Confirm packaging materials and production specifications",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-31",
+            "number": 37,
+            "label": "Compare packaging cost with reference cost",
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-packaging-design-and-use-details",
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "number": 38,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-user-manual-review",
+            "label": "Obtain and review the user manual, if included with the product",
+            "number": 39,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 40,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 41,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 42,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 43,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 44,
+            "section": "Packaging"
+          },
+          {
+            "id": "omsexpertcharger-32",
+            "number": 45,
+            "label": "Confirm product quantity and sticker requirements",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "omsexpertcharger-33",
+            "number": 46,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "omsexpertcharger-34",
+            "number": 47,
+            "label": "Arrange stickers with 1F134 WARRANTY STICKERS",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "omsexpertcharger-35",
+            "number": 48,
+            "label": "Follow up sticker production",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "omsexpertcharger-36",
+            "number": 49,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "omsexpertcharger-37",
+            "number": 50,
+            "label": "Verify stickers are affixed to products",
+            "section": "Warranty stickers"
+          },
+          {
+            "id": "charger-dispatch-materials",
+            "number": 51,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-packed",
+            "number": 52,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-payment",
+            "number": 53,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-packing-list",
+            "number": 54,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-marks",
+            "number": 55,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-cargo-slip",
+            "number": 56,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "charger-dispatch-verify",
+            "number": 57,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "charger",
+        "specifications": [
+          "spec_wattage",
+          "spec_ports",
+          "spec_protocols",
+          "spec_cable_included",
+          "spec_certifications"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "cable": {
+      "id": "cable@26a62fe",
+      "prefix": "CBL",
+      "definition": {
+        "title": "Cable",
+        "version": "v2.0 · packaging & stickers included",
+        "sections": [
+          {
+            "title": "Selection & specifications",
+            "start": 1,
+            "end": 14
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 15,
+            "end": 19
+          },
+          {
+            "title": "Order confirmation",
+            "start": 20,
+            "end": 24
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 25,
+            "end": 29
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 30,
+            "end": 47
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 48,
+            "end": 53
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 54,
+            "end": 60
+          }
+        ],
+        "steps": [
+          {
+            "id": "cable-1",
+            "number": 1,
+            "label": "Record preliminary product selection decision",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-3",
+            "number": 3,
+            "label": "Record wattage capacity and special features",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-4",
+            "number": 4,
+            "label": "Identify cable material: TPE, PVC, braided nylon/polyester, silicone or other",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-5",
+            "number": 5,
+            "label": "Verify conductor material: pure copper, copper alloy or aluminum-plated",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-6",
+            "number": 6,
+            "label": "Verify amperage and voltage",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-7",
+            "number": 7,
+            "label": "Confirm length: 1m, 2m, 3m or other",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-8",
+            "number": 8,
+            "label": "Confirm configuration: 2-in-1, 3-in-1, 4-in-1 or other",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-9",
+            "number": 9,
+            "label": "Confirm connector types and combinations",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 10,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 11,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 12,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 13,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 14,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "cable-10",
+            "number": 15,
+            "label": "Obtain physical cable sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "cable-11",
+            "number": 16,
+            "label": "Submit sample to engineering",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "cable-12",
+            "number": 17,
+            "label": "Obtain engineering approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "cable-13",
+            "number": 18,
+            "label": "Present engineering-approved sample to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "cable-14",
+            "number": 19,
+            "label": "Obtain Boss final product authorization",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "cable-15",
+            "number": 20,
+            "label": "Determine order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "cable-16",
+            "number": 21,
+            "label": "Communicate quantity to supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "cable-17",
+            "number": 22,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "cable-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 23,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "cable-18",
+            "number": 24,
+            "label": "Confirm selected cable and order details with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "cable-19",
+            "number": 25,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "cable-20",
+            "number": 26,
+            "label": "Verify invoice includes requested cable specifications",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "cable-21",
+            "number": 27,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "cable-22",
+            "number": 28,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "cable-23",
+            "number": 29,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "cable-30",
+            "number": 30,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-31",
+            "number": 31,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-32",
+            "number": 32,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-33",
+            "number": 33,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-34",
+            "number": 34,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-35",
+            "number": 35,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-36",
+            "number": 36,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-37",
+            "number": 37,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-38",
+            "number": 38,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-39",
+            "number": 39,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-40",
+            "number": 40,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-41",
+            "number": 41,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-42",
+            "number": 42,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 43,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 44,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 45,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 46,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 47,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "cable-43",
+            "number": 48,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-44",
+            "number": 49,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-45",
+            "number": 50,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-46",
+            "number": 51,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-47",
+            "number": 52,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-48",
+            "number": 53,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "cable-dispatch-materials",
+            "number": 54,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-packed",
+            "number": 55,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-payment",
+            "number": 56,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-packing-list",
+            "number": 57,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-marks",
+            "number": 58,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-cargo-slip",
+            "number": 59,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "cable-dispatch-verify",
+            "number": 60,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "cable",
+        "specifications": [
+          "spec_material",
+          "spec_conductor",
+          "spec_electrical",
+          "spec_length",
+          "spec_connectors"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "tws": {
+      "id": "tws@26a62fe",
+      "prefix": "TWS",
+      "definition": {
+        "title": "TWS / OWS",
+        "version": "v2.0 · packaging & stickers included",
+        "sections": [
+          {
+            "title": "Selection & specifications",
+            "start": 1,
+            "end": 20
+          },
+          {
+            "title": "UAE TDRA controls",
+            "start": 21,
+            "end": 29
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 30,
+            "end": 34
+          },
+          {
+            "title": "Order confirmation",
+            "start": 35,
+            "end": 39
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 40,
+            "end": 44
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 45,
+            "end": 62
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 63,
+            "end": 68
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 69,
+            "end": 75
+          }
+        ],
+        "steps": [
+          {
+            "id": "twsows-1",
+            "number": 1,
+            "label": "Record preliminary product selection decision",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-2",
+            "number": 2,
+            "label": "Record price, MOQ, target manufacturing country and supplier",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-3",
+            "number": 3,
+            "label": "Confirm product type: TWS or OWS",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-4",
+            "number": 4,
+            "label": "Confirm ANC availability and performance",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-5",
+            "number": 5,
+            "label": "Confirm ENC availability and performance",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-6",
+            "number": 6,
+            "label": "Confirm design: with buds or without buds/open-ear",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-7",
+            "number": 7,
+            "label": "Confirm charging case battery capacity",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-8",
+            "number": 8,
+            "label": "Confirm individual earbud battery capacity",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-9",
+            "number": 9,
+            "label": "Confirm available colors",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-10",
+            "number": 10,
+            "label": "Confirm finish: oil-painted/glossy or matte",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-11",
+            "number": 11,
+            "label": "Confirm extra ear tips",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-12",
+            "number": 12,
+            "label": "Confirm supplier chip description",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-13",
+            "number": 13,
+            "label": "Confirm microphone type",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-14",
+            "number": 14,
+            "label": "Obtain explanation of feature operation",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 15,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 16,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 17,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 18,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 19,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-silicone-case-availability-price-colors",
+            "label": "Confirm with supplier whether a silicone cover and hook are included; record the price of each and available silicone-cover colours",
+            "number": 20,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "twsows-15",
+            "number": 21,
+            "label": "Confirm UAE export requirement",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-16",
+            "number": 22,
+            "label": "Request CE and RoHS certificates",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-17",
+            "number": 23,
+            "label": "Verify certificates match the correct model",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-18",
+            "number": 24,
+            "label": "Forward certificates and product details to Sumith Sir",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-19",
+            "number": 25,
+            "label": "Request TDRA approval process",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-20",
+            "number": 26,
+            "label": "Follow up until TDRA approval",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-21",
+            "number": 27,
+            "label": "Obtain TDRA QR code",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-22",
+            "number": 28,
+            "label": "Forward QR code to Media or Chinese packaging supplier",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-23",
+            "number": 29,
+            "label": "Verify QR code inside final packaging",
+            "section": "UAE TDRA controls"
+          },
+          {
+            "id": "twsows-24",
+            "number": 30,
+            "label": "Obtain physical TWS/OWS sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "twsows-25",
+            "number": 31,
+            "label": "Submit sample and specifications to engineering",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "twsows-26",
+            "number": 32,
+            "label": "Obtain engineering inspection approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "twsows-27",
+            "number": 33,
+            "label": "Present approved sample to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "twsows-28",
+            "number": 34,
+            "label": "Obtain Boss final product authorization",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "twsows-29",
+            "number": 35,
+            "label": "Determine order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "twsows-30",
+            "number": 36,
+            "label": "Communicate quantity to supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "twsows-31",
+            "number": 37,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "twsows-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 38,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "twsows-32",
+            "number": 39,
+            "label": "Confirm final product specifications and order details",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "twsows-33",
+            "number": 40,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "twsows-34",
+            "number": 41,
+            "label": "Verify invoice model, specifications, quantity and commercial details",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "twsows-35",
+            "number": 42,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "twsows-36",
+            "number": 43,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "twsows-37",
+            "number": 44,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "twsows-45",
+            "number": 45,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-46",
+            "number": 46,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-47",
+            "number": 47,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-48",
+            "number": 48,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-49",
+            "number": 49,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-50",
+            "number": 50,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-51",
+            "number": 51,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-52",
+            "number": 52,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-53",
+            "number": 53,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-54",
+            "number": 54,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-55",
+            "number": 55,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-56",
+            "number": 56,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-57",
+            "number": 57,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 58,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 59,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 60,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 61,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 62,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "twsows-58",
+            "number": 63,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "twsows-59",
+            "number": 64,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "twsows-60",
+            "number": 65,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "twsows-61",
+            "number": 66,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "twsows-62",
+            "number": 67,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "twsows-63",
+            "number": 68,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "tws-dispatch-materials",
+            "number": 69,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-packed",
+            "number": 70,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-payment",
+            "number": 71,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-packing-list",
+            "number": 72,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-marks",
+            "number": 73,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-cargo-slip",
+            "number": 74,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "tws-dispatch-verify",
+            "number": 75,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "tws",
+        "specifications": [
+          "spec_product_type",
+          "spec_chip",
+          "spec_tws_bud_configuration",
+          "spec_silicone_cover_included",
+          "spec_silicone_cover_price",
+          "spec_silicone_cover_colours",
+          "spec_hook_included",
+          "spec_hook_price",
+          "spec_anc",
+          "spec_enc",
+          "spec_case_battery",
+          "spec_bud_battery",
+          "spec_finish",
+          "spec_tdra_destination"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification",
+          "tdra-certificate": "TDRA Approval Certificate",
+          "tdra-qr": "TDRA QR code"
+        }
+      }
+    },
+    "neckband": {
+      "id": "neckband@26a62fe",
+      "prefix": "NKB",
+      "definition": {
+        "title": "Neck Band",
+        "version": "v4.0 · approved",
+        "sections": [
+          {
+            "title": "Selection & technical checks",
+            "start": 1,
+            "end": 16
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 17,
+            "end": 21
+          },
+          {
+            "title": "Order confirmation",
+            "start": 22,
+            "end": 26
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 27,
+            "end": 31
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 32,
+            "end": 49
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 50,
+            "end": 55
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 56,
+            "end": 62
+          }
+        ],
+        "steps": [
+          {
+            "id": "neckband-1",
+            "number": 1,
+            "label": "Record preliminary sample selection decision",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-3",
+            "number": 3,
+            "label": "Record battery capacity and battery information inside the neckband casing",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-4",
+            "number": 4,
+            "label": "Confirm voice-changing feature and operation",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-5",
+            "number": 5,
+            "label": "Confirm karaoke mode and operation",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-6",
+            "number": 6,
+            "label": "Confirm gaming mode and operation",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-7",
+            "number": 7,
+            "label": "Confirm microphone type, quality and performance",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-8",
+            "number": 8,
+            "label": "Confirm magnetic on/off functionality",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-9",
+            "number": 9,
+            "label": "Confirm touch sensor functions",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-10",
+            "number": 10,
+            "label": "Confirm talk-time duration",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-11",
+            "number": 11,
+            "label": "Confirm other special features and specifications",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 12,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 13,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 14,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 15,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 16,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "neckband-12",
+            "number": 17,
+            "label": "Obtain physical neckband sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "neckband-13",
+            "number": 18,
+            "label": "Hand over sample and gathered details to company engineer",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "neckband-14",
+            "number": 19,
+            "label": "Obtain engineering quality approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "neckband-15",
+            "number": 20,
+            "label": "Present engineering-approved neckband to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "neckband-16",
+            "number": 21,
+            "label": "Obtain Boss final product approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "neckband-17",
+            "number": 22,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "neckband-18",
+            "number": 23,
+            "label": "Notify supplier of confirmed quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "neckband-19",
+            "number": 24,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "neckband-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 25,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "neckband-20",
+            "number": 26,
+            "label": "Confirm neckband order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "neckband-21",
+            "number": 27,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "neckband-22",
+            "number": 28,
+            "label": "Verify invoice includes all requested specifications",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "neckband-23",
+            "number": 29,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "neckband-24",
+            "number": 30,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "neckband-25",
+            "number": 31,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "neckband-32",
+            "number": 32,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-33",
+            "number": 33,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-34",
+            "number": 34,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-35",
+            "number": 35,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-36",
+            "number": 36,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-37",
+            "number": 37,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-38",
+            "number": 38,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-39",
+            "number": 39,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-40",
+            "number": 40,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-41",
+            "number": 41,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-42",
+            "number": 42,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-43",
+            "number": 43,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-44",
+            "number": 44,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 45,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 46,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 47,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 48,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 49,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "neckband-45",
+            "number": 50,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-46",
+            "number": 51,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-47",
+            "number": 52,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-48",
+            "number": 53,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-49",
+            "number": 54,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-50",
+            "number": 55,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "neckband-dispatch-materials",
+            "number": 56,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-packed",
+            "number": 57,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-payment",
+            "number": 58,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-packing-list",
+            "number": 59,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-marks",
+            "number": 60,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-cargo-slip",
+            "number": 61,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "neckband-dispatch-verify",
+            "number": 62,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "neckband",
+        "specifications": [
+          "spec_battery",
+          "spec_voice_change",
+          "spec_karaoke",
+          "spec_gaming",
+          "spec_microphone",
+          "spec_magnetic",
+          "spec_touch",
+          "spec_talk_time"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification",
+          "tdra-certificate": "TDRA Approval Certificate",
+          "tdra-qr": "TDRA QR code"
+        }
+      }
+    },
+    "powerbank": {
+      "id": "powerbank@26a62fe",
+      "prefix": "PWB",
+      "definition": {
+        "title": "Power Bank",
+        "version": "v1.0 · safety controls included",
+        "sections": [
+          {
+            "title": "Selection & technical checks",
+            "start": 1,
+            "end": 14
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 15,
+            "end": 19
+          },
+          {
+            "title": "Order confirmation",
+            "start": 20,
+            "end": 24
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 25,
+            "end": 29
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 30,
+            "end": 47
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 48,
+            "end": 53
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 54,
+            "end": 60
+          }
+        ],
+        "steps": [
+          {
+            "id": "powerbank-1",
+            "number": 1,
+            "label": "Record preliminary power-bank selection decision",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-3",
+            "number": 3,
+            "label": "Verify battery-cell type, reputable manufacturer, matching and batch consistency; record 18650 lithium-ion cells where applicable",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-4",
+            "number": 4,
+            "label": "Verify charging and protection circuitry: BMS, PCM or dedicated power-bank charging board",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-5",
+            "number": 5,
+            "label": "Verify rated capacity versus real output capacity in mAh",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-6",
+            "number": 6,
+            "label": "Verify appropriately rated wire gauges or nickel strips for all connections",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-7",
+            "number": 7,
+            "label": "Verify positive terminals and solder joints are insulated with insulating rings, tape or heat-shrink tubing",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-8",
+            "number": 8,
+            "label": "Verify safety certifications and confirm airport transport restrictions or rejection risks",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-9",
+            "number": 9,
+            "label": "Confirm all general power-bank safety and technical standards with the supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 10,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 11,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 12,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 13,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 14,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "powerbank-10",
+            "number": 15,
+            "label": "Obtain physical power-bank sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "powerbank-11",
+            "number": 16,
+            "label": "Hand over sample and supplier technical details to company engineer",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "powerbank-12",
+            "number": 17,
+            "label": "Obtain engineering quality and safety approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "powerbank-13",
+            "number": 18,
+            "label": "Present engineering-approved power bank to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "powerbank-14",
+            "number": 19,
+            "label": "Obtain Boss final product approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "powerbank-15",
+            "number": 20,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "powerbank-16",
+            "number": 21,
+            "label": "Notify supplier of confirmed quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "powerbank-17",
+            "number": 22,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "powerbank-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 23,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "powerbank-18",
+            "number": 24,
+            "label": "Confirm power-bank order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "powerbank-19",
+            "number": 25,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "powerbank-20",
+            "number": 26,
+            "label": "Verify invoice includes all requested power-bank specifications and certifications",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "powerbank-21",
+            "number": 27,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "powerbank-22",
+            "number": 28,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "powerbank-23",
+            "number": 29,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "powerbank-30",
+            "number": 30,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-31",
+            "number": 31,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-32",
+            "number": 32,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-33",
+            "number": 33,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-34",
+            "number": 34,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-35",
+            "number": 35,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-36",
+            "number": 36,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-37",
+            "number": 37,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-38",
+            "number": 38,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-39",
+            "number": 39,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-40",
+            "number": 40,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-41",
+            "number": 41,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-42",
+            "number": 42,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 43,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 44,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 45,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 46,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 47,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "powerbank-43",
+            "number": 48,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-44",
+            "number": 49,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-45",
+            "number": 50,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-46",
+            "number": 51,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-47",
+            "number": 52,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-48",
+            "number": 53,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "powerbank-dispatch-materials",
+            "number": 54,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-packed",
+            "number": 55,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-payment",
+            "number": 56,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-packing-list",
+            "number": 57,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-marks",
+            "number": 58,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-cargo-slip",
+            "number": 59,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "powerbank-dispatch-verify",
+            "number": 60,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "powerbank",
+        "specifications": [
+          "spec_cell",
+          "spec_protection",
+          "spec_capacity",
+          "spec_connections",
+          "spec_insulation",
+          "spec_safety_certifications",
+          "spec_airport_restriction"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "wiredheadset": {
+      "id": "wiredheadset@26a62fe",
+      "prefix": "WHS",
+      "definition": {
+        "title": "Wired Headset",
+        "version": "v1.0 · technical controls included",
+        "sections": [
+          {
+            "title": "Selection & technical checks",
+            "start": 1,
+            "end": 12
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 13,
+            "end": 17
+          },
+          {
+            "title": "Order confirmation",
+            "start": 18,
+            "end": 22
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 23,
+            "end": 28
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 28,
+            "end": 45
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 46,
+            "end": 51
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 52,
+            "end": 58
+          }
+        ],
+        "steps": [
+          {
+            "id": "wiredheadset-1",
+            "number": 1,
+            "label": "Record preliminary wired-headset selection decision",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-3",
+            "number": 3,
+            "label": "Verify housing and headband construction, including plastic housing and metal reinforcement where applicable",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-4",
+            "number": 4,
+            "label": "Verify controls and strain relief: volume wheel, mute switch or quick-disconnect joint where required; reinforce cable entry points against tugging",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-5",
+            "number": 5,
+            "label": "Verify plug type matches intended devices: 3.5 mm TRRS for microphone and audio, USB-C, USB-A or 6.3 mm",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-6",
+            "number": 6,
+            "label": "Confirm configuration: with buds or without buds",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-7",
+            "number": 7,
+            "label": "Confirm all general wired-headset safety and technical standards with the supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 8,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 9,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 10,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 11,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 12,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "wiredheadset-8",
+            "number": 13,
+            "label": "Obtain physical wired-headset sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "wiredheadset-9",
+            "number": 14,
+            "label": "Hand over sample and supplier technical details to company engineer",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "wiredheadset-10",
+            "number": 15,
+            "label": "Obtain engineering quality and safety approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "wiredheadset-11",
+            "number": 16,
+            "label": "Present engineering-approved wired headset to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "wiredheadset-12",
+            "number": 17,
+            "label": "Obtain Boss final product approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "wiredheadset-13",
+            "number": 18,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "wiredheadset-14",
+            "number": 19,
+            "label": "Notify supplier of confirmed quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "wiredheadset-15",
+            "number": 20,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "wiredheadset-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 21,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "wiredheadset-16",
+            "number": 22,
+            "label": "Confirm wired-headset order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "wiredheadset-17",
+            "number": 23,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-18",
+            "number": 24,
+            "label": "Verify invoice includes all requested wired-headset specifications",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-19",
+            "number": 25,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-20",
+            "number": 26,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-21",
+            "number": 27,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-28",
+            "number": 28,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "wiredheadset-29",
+            "number": 29,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-30",
+            "number": 30,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-31",
+            "number": 31,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-32",
+            "number": 32,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-33",
+            "number": 33,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-34",
+            "number": 34,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-35",
+            "number": 35,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-36",
+            "number": 36,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-37",
+            "number": 37,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-38",
+            "number": 38,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-39",
+            "number": 39,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-40",
+            "number": 40,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 41,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 42,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 43,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 44,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 45,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "wiredheadset-41",
+            "number": 46,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-42",
+            "number": 47,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-43",
+            "number": 48,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-44",
+            "number": 49,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-45",
+            "number": 50,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-46",
+            "number": 51,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "wiredheadset-dispatch-materials",
+            "number": 52,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-packed",
+            "number": 53,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-payment",
+            "number": 54,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-packing-list",
+            "number": 55,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-marks",
+            "number": 56,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-cargo-slip",
+            "number": 57,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "wiredheadset-dispatch-verify",
+            "number": 58,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "wiredheadset",
+        "specifications": [
+          "spec_housing_headband",
+          "spec_controls_strain_relief",
+          "spec_plug_type",
+          "spec_bud_configuration",
+          "spec_safety_standards"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "battery": {
+      "id": "battery@26a62fe",
+      "prefix": "BAT",
+      "definition": {
+        "title": "Battery",
+        "version": "v1.0 · safety controls included",
+        "sections": [
+          {
+            "title": "Selection & technical checks",
+            "start": 1,
+            "end": 11
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 12,
+            "end": 16
+          },
+          {
+            "title": "Order confirmation",
+            "start": 17,
+            "end": 21
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 22,
+            "end": 26
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 27,
+            "end": 44
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 45,
+            "end": 50
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 51,
+            "end": 57
+          }
+        ],
+        "steps": [
+          {
+            "id": "battery-1",
+            "number": 1,
+            "label": "Record preliminary battery selection decision",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-3",
+            "number": 3,
+            "label": "Verify energy density, mAh and Wh capacity within the required slim dimensions; confirm silicon-carbon anode or high-density pouch-cell technology where applicable",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-4",
+            "number": 4,
+            "label": "Verify safety and protection circuitry: BMS or PCM, durable separators, and overcharge and temperature cutoffs to prevent thermal runaway, short circuits and gas swelling",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-5",
+            "number": 5,
+            "label": "Verify cycle life and longevity: capacity retention of about 80% or more after hundreds of full charge-discharge cycles and resistance to calendar aging",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-6",
+            "number": 6,
+            "label": "Confirm all general battery safety and technical standards with the supplier",
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 7,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 8,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 9,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 10,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 11,
+            "section": "Selection & technical checks"
+          },
+          {
+            "id": "battery-7",
+            "number": 12,
+            "label": "Obtain physical battery sample",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "battery-8",
+            "number": 13,
+            "label": "Hand over sample and supplier technical details to company engineer",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "battery-9",
+            "number": 14,
+            "label": "Obtain engineering quality and safety approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "battery-10",
+            "number": 15,
+            "label": "Present engineering-approved battery to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "battery-11",
+            "number": 16,
+            "label": "Obtain Boss final product approval",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "battery-12",
+            "number": 17,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "battery-13",
+            "number": 18,
+            "label": "Notify supplier of confirmed quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "battery-14",
+            "number": 19,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "battery-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 20,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "battery-15",
+            "number": 21,
+            "label": "Confirm battery order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "battery-16",
+            "number": 22,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "battery-17",
+            "number": 23,
+            "label": "Verify invoice includes all requested battery specifications and safety controls",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "battery-18",
+            "number": 24,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "battery-19",
+            "number": 25,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "battery-20",
+            "number": 26,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "battery-27",
+            "number": 27,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-28",
+            "number": 28,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-29",
+            "number": 29,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-30",
+            "number": 30,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-31",
+            "number": 31,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-32",
+            "number": 32,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-33",
+            "number": 33,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-34",
+            "number": 34,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-35",
+            "number": 35,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-36",
+            "number": 36,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-37",
+            "number": 37,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-38",
+            "number": 38,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-39",
+            "number": 39,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 40,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 41,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 42,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 43,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 44,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "battery-40",
+            "number": 45,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-41",
+            "number": 46,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-42",
+            "number": 47,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-43",
+            "number": 48,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-44",
+            "number": 49,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-45",
+            "number": 50,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "battery-dispatch-materials",
+            "number": 51,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-packed",
+            "number": 52,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-payment",
+            "number": 53,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-packing-list",
+            "number": 54,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-marks",
+            "number": 55,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-cargo-slip",
+            "number": 56,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "battery-dispatch-verify",
+            "number": 57,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "battery",
+        "specifications": [
+          "spec_energy_density",
+          "spec_cell_technology",
+          "spec_protection_circuit",
+          "spec_safety_controls",
+          "spec_cycle_life",
+          "spec_supplier_safety"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "backcoverglass": {
+      "id": "backcoverglass@26a62fe",
+      "prefix": "BCV",
+      "definition": {
+        "title": "Back Covers",
+        "version": "v1.0 · design controls included",
+        "sections": [
+          {
+            "title": "Selection & specifications",
+            "start": 1,
+            "end": 13
+          },
+          {
+            "title": "Marketing & design approval",
+            "start": 14,
+            "end": 16
+          },
+          {
+            "title": "Order confirmation",
+            "start": 17,
+            "end": 22
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 23,
+            "end": 28
+          },
+          {
+            "title": "Mandatory packaging",
+            "start": 29,
+            "end": 46
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 47,
+            "end": 52
+          },
+          {
+            "title": "Final packing, payment & shipment",
+            "start": 53,
+            "end": 59
+          }
+        ],
+        "steps": [
+          {
+            "id": "backcoverstemperedglass-1",
+            "number": 1,
+            "label": "Record preliminary back-cover sample selection decision",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-2",
+            "number": 2,
+            "label": "Record price, MOQ, manufacturing country and supplier",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-3",
+            "number": 3,
+            "label": "Record available colour options for each selected item",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-4",
+            "number": 4,
+            "label": "Confirm whether internal fabric lining is included and record its cost",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-5",
+            "number": 5,
+            "label": "Confirm material type: TPU, silicone or other",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-6",
+            "number": 6,
+            "label": "Confirm MagSafe compatibility",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-7",
+            "number": 7,
+            "label": "Confirm target design: men, women or unisex",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-8",
+            "number": 8,
+            "label": "Obtain selected samples and the relevant supplier details for each item",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-product-photographs",
+            "label": "Obtain and attach product photographs",
+            "number": 9,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-separate-product-invoice",
+            "label": "Obtain a separate supplier invoice for this product",
+            "number": 10,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-supplier-packaging-costs",
+            "label": "During price negotiation, if supplier handles packaging, confirm one-by-one packing, inner poly-bag and external lamination costs",
+            "number": 11,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-product-logo-cost-and-placement",
+            "label": "If a logo is required on the product, confirm logo cost and exact placement",
+            "number": 12,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-user-manual-inclusion",
+            "label": "Confirm whether a user manual is included and obtain it for review",
+            "number": 13,
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "backcoverstemperedglass-9",
+            "number": 14,
+            "label": "Obtain marketing-team confirmation of the designs to be imported",
+            "section": "Marketing & design approval"
+          },
+          {
+            "id": "backcoverstemperedglass-10",
+            "number": 15,
+            "label": "Record marketing-confirmed designs for import",
+            "section": "Marketing & design approval"
+          },
+          {
+            "id": "backcoverstemperedglass-11",
+            "number": 16,
+            "label": "Analyse and finalize required quantity for each phone model",
+            "section": "Marketing & design approval"
+          },
+          {
+            "id": "backcoverstemperedglass-12",
+            "number": 17,
+            "label": "Provide the supplier with each approved design and required quantity by phone model",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-13",
+            "number": 18,
+            "label": "Determine and finalize total order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-14",
+            "number": 19,
+            "label": "Notify supplier of confirmed requirements",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-15",
+            "number": 20,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-individual-packing-decision",
+            "label": "Decide whether supplier will individually pack products or internal packaging will be used",
+            "number": 21,
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-16",
+            "number": 22,
+            "label": "Confirm back-cover order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "backcoverstemperedglass-17",
+            "number": 23,
+            "label": "Obtain complete packing lists from supplier",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-18",
+            "number": 24,
+            "label": "Request supplier invoice",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-19",
+            "number": 25,
+            "label": "Verify invoice includes requested product, design, model and quantity details",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-20",
+            "number": 26,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-21",
+            "number": 27,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-22",
+            "number": 28,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "backcoverstemperedglass-29",
+            "number": 29,
+            "label": "Determine packaging responsibility: supplier or internal",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-30",
+            "number": 30,
+            "label": "Select packaging approach",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-31",
+            "number": 31,
+            "label": "Provide packaging design requirements and product-use details to Media or the packaging designer",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-32",
+            "number": 32,
+            "label": "Obtain and review the user manual, if included with the product",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-33",
+            "number": 33,
+            "label": "Provide product photos and product code to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-34",
+            "number": 34,
+            "label": "Provide product features and engineering specifications to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-35",
+            "number": 35,
+            "label": "Determine packaging dimensions",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-36",
+            "number": 36,
+            "label": "Request product 3D files from supplier",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-37",
+            "number": 37,
+            "label": "Forward product 3D files to Media",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-38",
+            "number": 38,
+            "label": "Monitor packaging production and delivery before manufacturing completion",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-39",
+            "number": 39,
+            "label": "For internal packaging, send product sample to packaging facility",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-40",
+            "number": 40,
+            "label": "Confirm packaging materials, printing, finishes and hooks",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-41",
+            "number": 41,
+            "label": "Compare packaging costs against reference costs",
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-standard-packaging-design",
+            "label": "Select supplier-designed or own-brand packaging for the product",
+            "number": 42,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-standard-paper-weight",
+            "label": "Confirm packaging paper weight: 350g, 375g, 400g, 450g, 700g, 725g or 750g",
+            "number": 43,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-standard-paper-finish",
+            "label": "Confirm glossy, matte, Vietnam or silver paper and UV or embossing where applicable",
+            "number": 44,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-standard-print-hooks",
+            "label": "Use Pantone printing where possible, otherwise CMYK; confirm plastic hooks are OMS red or EXPERT blue",
+            "number": 45,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-standard-quotation-comparison",
+            "label": "Compare packaging quotations against like-for-like references before approval",
+            "number": 46,
+            "section": "Mandatory packaging"
+          },
+          {
+            "id": "backcoverstemperedglass-42",
+            "number": 47,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverstemperedglass-43",
+            "number": 48,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverstemperedglass-44",
+            "number": 49,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverstemperedglass-45",
+            "number": 50,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverstemperedglass-46",
+            "number": 51,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverstemperedglass-47",
+            "number": 52,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "backcoverglass-dispatch-materials",
+            "number": 53,
+            "label": "Confirm the supplier received the packaging materials, or that they handle packaging design themselves.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-packed",
+            "number": 54,
+            "label": "Obtain confirmation from the supplier that packing is complete.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-payment",
+            "number": 55,
+            "label": "Arrange payment to the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-packing-list",
+            "number": 56,
+            "label": "Request the packing list from the supplier.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-marks",
+            "number": 57,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment.",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-cargo-slip",
+            "number": 58,
+            "label": "Once the supplier has dispatched the goods, request the cargo slip (shipping document).",
+            "section": "Final packing, payment & shipment"
+          },
+          {
+            "id": "backcoverglass-dispatch-verify",
+            "number": 59,
+            "label": "After receiving the cargo slip, compare it with the packing list and verify that the shipment is correct.",
+            "section": "Final packing, payment & shipment"
+          }
+        ],
+        "category": "backcoverglass",
+        "specifications": [
+          "spec_colours",
+          "spec_fabric_lining",
+          "spec_fabric_lining_cost",
+          "spec_material_type",
+          "spec_magsafe",
+          "spec_target_design",
+          "spec_model_quantities"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    },
+    "temperedglass": {
+      "id": "temperedglass@26a62fe",
+      "prefix": "TGL",
+      "definition": {
+        "title": "Tempered Glass",
+        "version": "v1.0 · supplier selection",
+        "sections": [
+          {
+            "title": "Selection & specifications",
+            "start": 1,
+            "end": 11
+          },
+          {
+            "title": "Sample & approvals",
+            "start": 12,
+            "end": 16
+          },
+          {
+            "title": "Order confirmation",
+            "start": 17,
+            "end": 20
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 21,
+            "end": 25
+          }
+        ],
+        "steps": [
+          {
+            "id": "temperedglass-1",
+            "number": 1,
+            "label": "Record preliminary tempered-glass selection, supplier, price, MOQ and manufacturing country",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-2",
+            "number": 2,
+            "label": "Confirm clear / standard 2.5D availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-3",
+            "number": 3,
+            "label": "Confirm full-coverage / curved 3D, 5D, 9D or edge-to-edge availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-4",
+            "number": 4,
+            "label": "Confirm UV glue (LOCA) availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-5",
+            "number": 5,
+            "label": "Confirm privacy glass availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-6",
+            "number": 6,
+            "label": "Confirm matte / anti-glare glass availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-7",
+            "number": 7,
+            "label": "Confirm anti-blue-light glass availability",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-8",
+            "number": 8,
+            "label": "Consult supplier about adhesive glue thickness for each selected type",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-9",
+            "number": 9,
+            "label": "Consult supplier about the differences between electroplating and spray coating",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-10",
+            "number": 10,
+            "label": "Confirm supplier packing formats: packs of 10, individually wrapped or individual boxes",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-11",
+            "number": 11,
+            "label": "Obtain supplier price quotations for the selected types and packing formats",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "temperedglass-12",
+            "number": 12,
+            "label": "Obtain samples of the selected glass protectors",
+            "section": "Sample & approvals"
+          },
+          {
+            "id": "temperedglass-13",
+            "number": 13,
+            "label": "Submit samples and supplier specifications to engineering",
+            "section": "Sample & approvals"
+          },
+          {
+            "id": "temperedglass-14",
+            "number": 14,
+            "label": "Obtain engineering quality approval",
+            "section": "Sample & approvals"
+          },
+          {
+            "id": "temperedglass-15",
+            "number": 15,
+            "label": "Present approved samples to Boss",
+            "section": "Sample & approvals"
+          },
+          {
+            "id": "temperedglass-16",
+            "number": 16,
+            "label": "Obtain Boss final product approval",
+            "section": "Sample & approvals"
+          },
+          {
+            "id": "temperedglass-17",
+            "number": 17,
+            "label": "Determine and finalize order quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "temperedglass-18",
+            "number": 18,
+            "label": "Notify supplier of confirmed quantity",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "temperedglass-19",
+            "number": 19,
+            "label": "Attempt price negotiation",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "temperedglass-20",
+            "number": 20,
+            "label": "Confirm selected glass types, models, packing format and order with supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "temperedglass-21",
+            "number": 21,
+            "label": "Request a separate supplier invoice for this product",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "temperedglass-22",
+            "number": 22,
+            "label": "Verify invoice includes the requested specifications, quantities and prices",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "temperedglass-23",
+            "number": 23,
+            "label": "Submit verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "temperedglass-24",
+            "number": 24,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "temperedglass-25",
+            "number": 25,
+            "label": "Enter invoice data in WENU - PURCHASING PAYMENT PLAN",
+            "section": "Invoice & payment plan"
+          }
+        ],
+        "category": "temperedglass",
+        "specifications": [
+          "spec_glass_type",
+          "spec_adhesive_thickness",
+          "spec_coating_difference",
+          "spec_packing_format",
+          "spec_quote"
+        ],
+        "packaging": [
+          "packaging_design",
+          "packaging_weight",
+          "packaging_paper",
+          "packaging_uv",
+          "packaging_embossing",
+          "packaging_printing",
+          "packaging_hook",
+          "packaging_package_cost",
+          "packaging_hook_cost",
+          "packaging_quote_comparison",
+          "packaging_quote_details"
+        ],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "packing-design": "Packing Design",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification"
+        }
+      }
+    }
+  },
+  "references": [
+    {
+      "version": "26a62fe",
+      "content": {
+        "brands": [
+          "OMS",
+          "EXPERT",
+          "ONESAM",
+          "HOTTU"
+        ],
+        "catalogue": [
+          "Phone chargers",
+          "Phone cables",
+          "TWS / OWS",
+          "Power banks",
+          "Wired hands-free",
+          "Batteries",
+          "Back covers",
+          "Tempered glass",
+          "Speakers",
+          "Smartwatches",
+          "Computer accessories",
+          "Other cables",
+          "Key tags",
+          "Neck bands",
+          "Car chargers",
+          "Miscellaneous"
+        ],
+        "universal": [
+          [
+            "U01",
+            "Preliminary product selection"
+          ],
+          [
+            "U02",
+            "Record supplier and commercial details"
+          ],
+          [
+            "U03",
+            "Record product specifications"
+          ],
+          [
+            "U04",
+            "Obtain product sample"
+          ],
+          [
+            "U05",
+            "Submit sample to engineering"
+          ],
+          [
+            "U06",
+            "Obtain engineering approval"
+          ],
+          [
+            "U07",
+            "Submit product for Boss authorization"
+          ],
+          [
+            "U08",
+            "Obtain final product authorization"
+          ],
+          [
+            "U09",
+            "Determine order quantity"
+          ],
+          [
+            "U10",
+            "Notify supplier"
+          ],
+          [
+            "U11",
+            "Negotiate purchase price"
+          ],
+          [
+            "U12",
+            "Confirm accessories/components"
+          ],
+          [
+            "U13",
+            "Confirm order with supplier"
+          ],
+          [
+            "U14",
+            "Request supplier invoice"
+          ],
+          [
+            "U15",
+            "Verify invoice"
+          ],
+          [
+            "U16",
+            "Submit invoice to Boss"
+          ],
+          [
+            "U17",
+            "Obtain invoice approval"
+          ],
+          [
+            "U18",
+            "Update payment plan"
+          ],
+          [
+            "P01",
+            "Determine packaging responsibility"
+          ],
+          [
+            "P02",
+            "Select packaging method"
+          ],
+          [
+            "P03",
+            "Send photos and code to Media"
+          ],
+          [
+            "P04",
+            "Send features and engineering specifications"
+          ],
+          [
+            "P05",
+            "Determine packaging dimensions"
+          ],
+          [
+            "P06",
+            "Request product 3D files"
+          ],
+          [
+            "P07",
+            "Forward 3D files to Media"
+          ],
+          [
+            "P08",
+            "Monitor packaging and delivery"
+          ],
+          [
+            "P09",
+            "Send sample to internal packaging facility"
+          ],
+          [
+            "P10",
+            "Confirm packaging specifications"
+          ],
+          [
+            "P11",
+            "Compare packaging costs"
+          ],
+          [
+            "W01",
+            "Confirm sticker requirements"
+          ],
+          [
+            "W02",
+            "Calculate quantity including 4% wastage"
+          ],
+          [
+            "W03",
+            "Arrange sticker production"
+          ],
+          [
+            "W04",
+            "Follow up production"
+          ],
+          [
+            "W05",
+            "Confirm delivery to manufacturer"
+          ],
+          [
+            "W06",
+            "Verify sticker application"
+          ]
+        ],
+        "packaging_dimensions": [
+          [
+            "Neck Band",
+            "165 × 210 × 25",
+            "Standard"
+          ],
+          [
+            "Neck Band",
+            "120 × 160 × 48",
+            "Special"
+          ],
+          [
+            "Car Charger",
+            "90 × 160 × 40",
+            "Standard"
+          ],
+          [
+            "TWS / OWS",
+            "90 × 160 × 35",
+            "Standard"
+          ],
+          [
+            "Charger",
+            "96 × 166 × 38",
+            "Option 1"
+          ],
+          [
+            "Charger",
+            "170 × 100 × 56",
+            "Option 2"
+          ],
+          [
+            "Charger",
+            "170 × 100 × 56",
+            "Repeated source row"
+          ],
+          [
+            "Wired Hands-Free",
+            "80 × 160 × 20",
+            "Standard"
+          ],
+          [
+            "Cable — Low Price",
+            "60 × 160 × 20",
+            "Confirmed Cable category"
+          ]
+        ],
+        "packaging_dimension_note": "Dimension order has not been confirmed. The duplicate Charger row is retained from the original chart.",
+        "packaging_standards": [
+          "Supplier-designed or own-brand packaging is selected per product.",
+          "Weights: 350g, 375g, 400g, 450g, 700g, 725g, 750g.",
+          "Glossy, matte, Vietnam or silver paper; UV/embossing where applicable.",
+          "Pantone preferred; CMYK otherwise. Plastic hooks: OMS red, EXPERT blue.",
+          "Compare quotations against like-for-like references before approval."
+        ],
+        "payment_shipping_cargo": [
+          "Confirm production and packing; settle outstanding balance unless an explicitly agreed early-dispatch exception applies.",
+          "Obtain the original packing list, request Boss’s shipping mark, verify its application, and obtain the updated packing list.",
+          "Use the Boss-confirmed cargo address, verify delivery to the correct facility, and collect the cargo slip as receipt evidence."
+        ]
+      }
+    }
+  ]
+}

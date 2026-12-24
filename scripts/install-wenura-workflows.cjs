@@ -56,7 +56,14 @@ const catalogue = {
       "omsexpertcharger-34",
       "omsexpertcharger-35",
       "omsexpertcharger-36",
-      "omsexpertcharger-37"
+      "omsexpertcharger-37",
+      "charger-dispatch-materials",
+      "charger-dispatch-packed",
+      "charger-dispatch-payment",
+      "charger-dispatch-packing-list",
+      "charger-dispatch-marks",
+      "charger-dispatch-cargo-slip",
+      "charger-dispatch-verify"
     ],
     "specifications": [
       "spec_wattage",
@@ -153,7 +160,14 @@ const catalogue = {
       "cable-45",
       "cable-46",
       "cable-47",
-      "cable-48"
+      "cable-48",
+      "cable-dispatch-materials",
+      "cable-dispatch-packed",
+      "cable-dispatch-payment",
+      "cable-dispatch-packing-list",
+      "cable-dispatch-marks",
+      "cable-dispatch-cargo-slip",
+      "cable-dispatch-verify"
     ],
     "specifications": [
       "spec_material",
@@ -265,7 +279,14 @@ const catalogue = {
       "twsows-60",
       "twsows-61",
       "twsows-62",
-      "twsows-63"
+      "twsows-63",
+      "tws-dispatch-materials",
+      "tws-dispatch-packed",
+      "tws-dispatch-payment",
+      "tws-dispatch-packing-list",
+      "tws-dispatch-marks",
+      "tws-dispatch-cargo-slip",
+      "tws-dispatch-verify"
     ],
     "specifications": [
       "spec_product_type",
@@ -375,7 +396,14 @@ const catalogue = {
       "neckband-47",
       "neckband-48",
       "neckband-49",
-      "neckband-50"
+      "neckband-50",
+      "neckband-dispatch-materials",
+      "neckband-dispatch-packed",
+      "neckband-dispatch-payment",
+      "neckband-dispatch-packing-list",
+      "neckband-dispatch-marks",
+      "neckband-dispatch-cargo-slip",
+      "neckband-dispatch-verify"
     ],
     "specifications": [
       "spec_battery",
@@ -477,7 +505,14 @@ const catalogue = {
       "powerbank-45",
       "powerbank-46",
       "powerbank-47",
-      "powerbank-48"
+      "powerbank-48",
+      "powerbank-dispatch-materials",
+      "powerbank-dispatch-packed",
+      "powerbank-dispatch-payment",
+      "powerbank-dispatch-packing-list",
+      "powerbank-dispatch-marks",
+      "powerbank-dispatch-cargo-slip",
+      "powerbank-dispatch-verify"
     ],
     "specifications": [
       "spec_cell",
@@ -574,7 +609,14 @@ const catalogue = {
       "wiredheadset-43",
       "wiredheadset-44",
       "wiredheadset-45",
-      "wiredheadset-46"
+      "wiredheadset-46",
+      "wiredheadset-dispatch-materials",
+      "wiredheadset-dispatch-packed",
+      "wiredheadset-dispatch-payment",
+      "wiredheadset-dispatch-packing-list",
+      "wiredheadset-dispatch-marks",
+      "wiredheadset-dispatch-cargo-slip",
+      "wiredheadset-dispatch-verify"
     ],
     "specifications": [
       "spec_housing_headband",
@@ -668,7 +710,14 @@ const catalogue = {
       "battery-42",
       "battery-43",
       "battery-44",
-      "battery-45"
+      "battery-45",
+      "battery-dispatch-materials",
+      "battery-dispatch-packed",
+      "battery-dispatch-payment",
+      "battery-dispatch-packing-list",
+      "battery-dispatch-marks",
+      "battery-dispatch-cargo-slip",
+      "battery-dispatch-verify"
     ],
     "specifications": [
       "spec_energy_density",
@@ -765,7 +814,14 @@ const catalogue = {
       "backcoverstemperedglass-44",
       "backcoverstemperedglass-45",
       "backcoverstemperedglass-46",
-      "backcoverstemperedglass-47"
+      "backcoverstemperedglass-47",
+      "backcoverglass-dispatch-materials",
+      "backcoverglass-dispatch-packed",
+      "backcoverglass-dispatch-payment",
+      "backcoverglass-dispatch-packing-list",
+      "backcoverglass-dispatch-marks",
+      "backcoverglass-dispatch-cargo-slip",
+      "backcoverglass-dispatch-verify"
     ],
     "specifications": [
       "spec_colours",
