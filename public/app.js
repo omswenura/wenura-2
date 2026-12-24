@@ -393,13 +393,21 @@ function workflowTaskGroups(flow, steps) {
   return [...groups, other].filter(group => group.steps.length);
 }
 
+function remainingOrderLabel(record, count) {
+  const codes = [...new Set((record.series_items || []).map(item => item.sku?.trim() || item.model?.trim()).filter(Boolean))];
+  const product = codes.length
+    ? `${codes.slice(0, 3).join(', ')}${codes.length > 3 ? ` +${codes.length - 3}` : ''}`
+    : record.name?.trim();
+  return [product, record.po || (product ? '' : 'Unnamed order'), `${count} remaining`].filter(Boolean).join(' · ');
+}
+
 function dashboard(){
   const flows=Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
   $('screen').innerHTML=`<section class="hero"><div><span class="eyebrow">PURCHASING & MANUFACTURING</span><h1>Choose the product workflow.</h1><p>Set up the relevant workflow, enter its confirmed details, then mark each approved step as work progresses.</p></div><button class="primary" data-action="setup">＋ Set up purchase order</button></section>
   <section class="panel remaining-tasks"><h2 id="remainingOrdersTitle">Remaining workflow tasks</h2>
   ${incomplete.length ? `<select id="remainingOrder" aria-labelledby="remainingOrdersTitle">
-    <option value="">Choose an incomplete PO…</option>${incomplete.map(({ record, count }) => `<option value="${esc(record.id)}">${esc(record.po || record.name || 'Unnamed order')} · ${count} remaining</option>`).join('')}
+    <option value="">Choose an incomplete PO…</option>${incomplete.map(({ record, count }) => `<option value="${esc(record.id)}">${esc(remainingOrderLabel(record, count))}</option>`).join('')}
   </select>` : '<p>No workflows with unchecked tasks.</p>'}</section>
   <section class="panel history-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"><p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   <section class="workflow-cards"><h2>Set up an approved workflow</h2>${flows.map(([id,flow],index)=>`<button class="workflow-card" data-setup="${id}"><span>${String(index+1).padStart(2,'0')}</span><div><b>${flow.title}</b><small>${flow.steps.length} approved steps · ${flow.version}</small></div><i>Set up →</i></button>`).join('')}</section>
