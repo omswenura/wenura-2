@@ -156,6 +156,19 @@
     }
 
     return {
+      stockHistory: () => list('nanshaMoves'),
+      async postStock(move) {
+        const path = 'nanshaBalances/' + move.sku;
+        const previous = await get(path);
+        const before = previous.data?.qty ?? 0;
+        if (before !== move.before) throw new Error('Stock changed. Refresh before posting.');
+        const qty = before + (move.kind === 'IN' ? move.qty : -move.qty);
+        if (qty < 0 || !Number.isSafeInteger(qty)) throw new Error('Invalid balance.');
+        await commit([
+          write(path, { qty, last: move.id }, previous),
+          write('nanshaMoves/' + move.id, move)
+        ]);
+      },
       async catalogue() {
         const access = await get('sparkCatalogue/charger');
         if (!access.data) throw new Error('The Wenura workflow catalogue has not been installed in Firestore.');
