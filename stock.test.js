@@ -36,3 +36,17 @@ test('receipt allocation keeps suppliers separate and reads snapshot marks',()=>
   assert.ok(validateDispatch(lots[1],10,3,0.1,b.date));
   assert.equal(validateDispatch(lots[1],20,2,0.2,b.date),undefined);
 });
+
+test('WX19 carton selection persists through remarking and full dispatch',()=>{
+  const {cartonRange,selectionCode,decodeCartons,availableCartons}=require('./public/stock');
+  const all=cartonRange('WX19-01 – WX19-05');
+  assert.deepEqual(all,['WX19-01','WX19-02','WX19-03','WX19-04','WX19-05']);
+  assert.equal(selectionCode(all,all),'0-4');
+  assert.deepEqual(decodeCartons(all,'0-4'),all);
+  const a={...receipt,id:'a',qty:2500,ref:'Snapshot R19 WX19-01 - WX19-05 SL QTY HAVE TO PACK | HAND FREE'};
+  const b={...shipment,qty:1000,ref:'N1["NEW",2,0.2,1,"a",1,"0,2"]'};
+  const {lots,records}=warehouseLots([a,b]);
+  assert.deepEqual(records[1].picked,['WX19-01','WX19-03']);
+  assert.deepEqual(availableCartons(lots[0]),['WX19-02','WX19-04','WX19-05']);
+  assert.deepEqual(availableCartons({...lots[0],exits:[{}]}),[]);
+});

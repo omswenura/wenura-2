@@ -24,14 +24,45 @@ function checkMovement(rows, move) {
 
 
 // Versioned reference fits the existing private ledger schema. OUT links to its immutable IN.
+function cartonRange(mark){
+  const m=/^(.+?-)(\d+)\s*[-–—]\s*(.+?-)(\d+)$/.exec(mark);
+  if(!m||m[1]!==m[3])return [];
+  const count=Number(m[4])-Number(m[2])+1;
+  if(!Number.isSafeInteger(+m[4])||count<1||count>500)return [];
+  return Array.from({length:count},(_,i)=>m[1]+String(+m[2]+i).padStart(m[2].length,'0'));
+}
+function availableCartons(l){
+  const all=cartonRange(l.mark);
+  if(!all.length || (l.cartons!=null && all.length!==l.cartons))return [];
+  const used=new Set();
+  for(const e of l.exits){
+    if(!e.picked?.length)return [];
+    for(const n of e.picked)used.add(n);
+  }
+  return all.filter(n=>!used.has(n));
+}
+function selectionCode(all,chosen){
+  return all.map((n,i)=>chosen.includes(n)?i:null).filter(i=>i!==null)
+    .reduce((runs,i)=>{
+      const last=runs.at(-1);
+      if(last&&last[1]+1===i)last[1]=i;
+      else runs.push([i,i]);
+      return runs;
+    },[]).map(([a,b])=>a===b?String(a):a+'-'+b).join(',');
+}
+function decodeCartons(all,code){
+  if(!code)return [];
+  const runs=code.split(',').map(r=>r.split('-').map(Number));
+  return all.filter((_,i)=>runs.some(([a,b=a])=>i>=a&&i<=b));
+}
 function warehouseLots(rows) {
   const records = rows.map(m=>{
     const x={...m,mark:m.ref, supplier:m.kind==='IN'?m.party:'',description:'',packing:'Unknown'};
     if(m.ref.startsWith('N1[')){
-      const [mark,cartons,cbm,packed,value,freight]=JSON.parse(m.ref.slice(2));
+      const [mark,cartons,cbm,packed,value,freight,code]=JSON.parse(m.ref.slice(2));
       Object.assign(x,{mark,cartons,cbm,packing:packed?'Packed':'Unpacked'});
       if(m.kind==='IN') x.description=value;
-      else Object.assign(x,{source:value,method:freight?'Sea freight':'Air freight'});
+      else Object.assign(x,{source:value,code,method:freight?'Sea freight':'Air freight'});
     } else if(m.ref.startsWith('Snapshot ')){
       const [first,item,mark]=m.ref.slice(9).split(' | ');
       x.snapshot=first.split(' ')[0];
@@ -53,6 +84,7 @@ function warehouseLots(rows) {
     if(!l) throw Error('Missing receipt for '+out.sku);
     Object.assign(out,{supplier:l.supplier,description:l.description,original:l.mark});
     l.left-=out.qty;
+    out.picked=decodeCartons(cartonRange(l.mark),out.code);
     l.exits.push(out);
     if(l.left<0) throw Error('Review unmatched dispatches for '+l.sku);
     if(l.boxes!=null) l.boxes=out.cartons==null?null:l.boxes-out.cartons;
@@ -65,7 +97,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={stockTotals,checkMovement,warehouseLots,validateDispatch};
+if(typeof module!=='undefined') module.exports={stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 async function showNansha(message=''){
   highlightNavigation('stock');
@@ -112,7 +144,7 @@ async function showNansha(message=''){
   const product=l=>`<b>${esc(l.sku)}</b><small>${esc(l.description)}</small>`;
   const mark=l=>esc(l.mark||'Not recorded');
   const table=(names,lines)=>lines.length?`<div class="scroll"><table><thead><tr>${names.map(n=>'<th>'+n+'</th>').join('')}</tr></thead><tbody>${lines.map(c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:'<p>No matching records.</p>';
-  const search=l=>[l.sku,l.description,l.supplier,l.mark,l.ref,l.party,l.method,l.original,l.packing,...(l.exits||[]).map(e=>e.mark)].join(' ').toUpperCase();
+  const search=l=>[l.sku,l.description,l.supplier,l.mark,l.ref,l.party,l.method,l.original,...(l.picked||[]),...cartonRange(l.mark),l.packing,...(l.exits||[]).map(e=>e.mark)].join(' ').toUpperCase();
   const names=['Current stock','Stock IN','Stock OUT','History'];
   let busy=false;
   function view(i,source){
@@ -133,11 +165,11 @@ async function showNansha(message=''){
       if(history){
         list.sort((a,b)=>b.date.localeCompare(a.date));
         const sent=list.filter(m=>m.kind==='OUT');
-        results.innerHTML='<div class="hint">IN '+sum(list.filter(m=>m.kind==='IN'),'qty')+' pcs · OUT '+sum(sent,'qty')+' pcs · Sri Lanka '+sum(sent.filter(m=>m.party==='Sri Lanka'),'qty')+' · UAE '+sum(sent.filter(m=>m.party==='UAE'),'qty')+'</div>'+table(['Product','Supplier','Date','Type','Shipping mark','Cartons','Pieces','CBM','Packing','Destination / freight'],list.map(l=>[product(l),esc(l.supplier),esc(l.date)+(l.snapshot?'<small>Snapshot '+esc(l.snapshot)+'</small>':''),l.kind,mark(l)+(l.original?'<small>From '+esc(l.original)+'</small>':'')+(l.snapshot?'<small>'+esc(l.ref)+'</small>':''),fmt(l.cartons),fmt(l.qty),fmt(l.cbm),esc(l.packing),l.kind==='OUT'?esc(l.party)+'<small>'+esc(l.method)+'</small>':'—']));
+        results.innerHTML='<div class="hint">IN '+sum(list.filter(m=>m.kind==='IN'),'qty')+' pcs · OUT '+sum(sent,'qty')+' pcs · Sri Lanka '+sum(sent.filter(m=>m.party==='Sri Lanka'),'qty')+' · UAE '+sum(sent.filter(m=>m.party==='UAE'),'qty')+'</div>'+table(['Product','Supplier','Date','Type','Shipping mark','Cartons','Pieces','CBM','Packing','Destination / freight'],list.map(l=>[product(l),esc(l.supplier),esc(l.date)+(l.snapshot?'<small>Snapshot '+esc(l.snapshot)+'</small>':''),l.kind,mark(l)+(l.original?'<small>From '+esc(l.picked?.length?l.picked.join(", "):l.original)+'</small>':'')+(l.snapshot?'<small>'+esc(l.ref)+'</small>':''),fmt(l.cartons),fmt(l.qty),fmt(l.cbm),esc(l.packing),l.kind==='OUT'?esc(l.party)+'<small>'+esc(l.method)+'</small>':'—']));
         return;
       }
       results.innerHTML='<div class="stats" style="margin-top:16px">'+[['Pieces on hand',sum(list,'left')],['Products',new Set(list.map(l=>l.sku)).size],['Receipts in stock',list.length],['Suppliers',new Set(list.map(l=>l.supplier)).size]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
-      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>',fmt(l.boxes),fmt(l.volume),esc(l.packing),'<button class="send">Send out</button>']));
+      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>',fmt(l.boxes),fmt(l.volume),esc(l.packing),'<button class="send">Send out</button>']));
       results.querySelectorAll('.send').forEach((b,j)=>b.onclick=()=>view(2,list[j]));
     };
     $('whFind').oninput=draw;$('whFilter').onchange=draw;draw();
@@ -147,7 +179,7 @@ async function showNansha(message=''){
     const field=(label,name,attrs='')=>'<label>'+label+'<input required name="'+name+'" '+attrs+'></label>';
     const whole='type="number" min="1" step="1" max="999999999"';
     body.innerHTML=`<h2>${out?'Dispatch stock':'Receive stock'}</h2><form>
-    ${out?'<label>Choose a receipt · SKU / supplier / shipping mark / available pieces<select name="lot" required><option value="">Choose stock…</option>'+active.map((l,j)=>'<option value="'+j+'">'+esc([l.sku,l.supplier,l.mark||'No mark',fmt(l.left)+' pcs',l.date].join(' · '))+'</option>').join('')+'</select></label><div id="whSource" class="hint"></div>':''}
+    ${out?'<label>Choose a receipt · SKU / supplier / shipping mark / available pieces<select name="lot" required><option value="">Choose stock…</option>'+active.map((l,j)=>'<option value="'+j+'">'+esc([l.sku,l.supplier,l.mark||'No mark',fmt(l.left)+' pcs',l.date].join(' · '))+'</option>').join('')+'</select></label><div id="whSource" class="hint"></div><div id="whPick"></div>':''}
     <div class="fields">
     ${field('Date in China','date','type="date" max="'+today+'" value="'+today+'"')}
     ${out?choice('Destination','party',['Sri Lanka','UAE'])+choice('Shipping method','method',['Air freight','Sea freight']):
@@ -162,14 +194,49 @@ async function showNansha(message=''){
     <div role="alert"></div><button class="save">Review ${out?'dispatch':'receipt'}</button></form>`;
     const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('[role=alert]');
     const selected=()=>out&&fields.lot.value!==''?active[Number(fields.lot.value)]:null;
+    let options=[],chosen=[];
     if(out){
       const update=()=>{
         const l=selected();
         $('whSource').textContent=l?[l.description,l.supplier,'Receipt mark '+(l.mark||'—'),fmt(l.left)+' pcs available',fmt(l.boxes)+' cartons',fmt(l.volume)+' m³',l.packing].join(' · '):'Select the original receipt to see available stock.';
         fields.qty.max=l?l.left:0;
-        fields.qty.oninput=()=>{if(l&&+fields.qty.value===l.left){fields.cartons.value=l.boxes??'';fields.volume.value=l.volume??'';}};
+        fields.qty.oninput=()=>{if(!options.length&&l&&+fields.qty.value===l.left){fields.cartons.value=l.boxes??'';fields.volume.value=l.volume??'';}};
         fields.date.min=l?l.date:'';
         fields.cartons.value=fields.volume.value=fields.qty.value=fields.mark.value=fields.packing.value='';
+        options=l?availableCartons(l):[];
+        chosen=[];
+        const pick=$('whPick');
+        pick.innerHTML='';
+        fields.cartons.readOnly=!!options.length;
+        fields.qty.readOnly=false;
+        if(!options.length)return;
+        pick.innerHTML='<div class="bar"><b>Choose original boxes</b><button type="button" id="whAll">'+(l.exits.length?'Select all remaining':'Send full range')+'</button><button type="button" id="whClear">Clear</button></div><div class="bar" id="whNumbers" style="margin:12px 0"></div><p id="whSelected" aria-live="polite"></p>';
+        const numbers=$('whNumbers');
+        function sync(){
+          const full=chosen.length===options.length;
+          const all=cartonRange(l.mark);
+          const code=selectionCode(all,chosen);
+          const defaultMark=code?code.split(',').map(run=>{
+            const [a,b]=run.split('-');
+            return all[a]+(b?' - '+all[b]:'');
+          }).join(', '):'';
+          fields.mark.value=defaultMark.length<=48?defaultMark:'';
+          fields.cartons.value=chosen.length||'';
+          fields.qty.value=full?l.left:'';
+          fields.qty.readOnly=full;
+          fields.volume.value=full?(l.volume??''):'';
+          [...numbers.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',chosen.includes(options[j])));
+          $('whSelected').textContent=chosen.length+' of '+options.length+' selected · '+(full?'All remaining pieces included.':'Enter the actual pieces and CBM for the selected boxes.')+' You can change the dispatch mark.';
+        }
+        for(const n of options){
+          const btn=document.createElement('button');
+          btn.type='button';btn.textContent=n;
+          btn.onclick=()=>{chosen=options.filter(v=>v===n?!chosen.includes(v):chosen.includes(v));sync();};
+          numbers.append(btn);
+        }
+        $('whAll').onclick=()=>{chosen=options.slice();sync();};
+        $('whClear').onclick=()=>{chosen=[];sync();};
+        sync();
       };
       if(source)fields.lot.value=String(active.indexOf(source));
       fields.lot.onchange=update;update();
@@ -182,6 +249,11 @@ async function showNansha(message=''){
       const qty=+x.qty,boxes=+x.cartons,volume=+x.volume;
       const data=[x.mark,boxes,volume,Number(x.packing==='Packed'),out?l.id:x.description];
       if(out)data.push(Number(x.method==='Sea freight'));
+      if(out&&options.length){
+        if(!chosen.length||chosen.length!==boxes){error.textContent='Choose the boxes to dispatch.';return;}
+        if(chosen.length<options.length&&qty>=l.left){error.textContent='Select all remaining boxes to send the full quantity.';return;}
+        data.push(selectionCode(cartonRange(l.mark),chosen));
+      }
       const m={id:crypto.randomUUID(),sku,date:x.date,kind:out?'OUT':'IN',qty,party:x.party,ref:'N1'+JSON.stringify(data),before:totals.get(sku)?.balance||0};
       error.textContent= !/^[A-Z0-9][A-Z0-9._-]{0,79}$/.test(sku)?'Use letters, digits, periods, underscores or hyphens in the SKU.':
         !x.mark||!x.party||(!out&&!x.description)?'Enter all required details.':
@@ -190,7 +262,7 @@ async function showNansha(message=''){
         (records.some(r=>r.kind===m.kind&&r.sku===sku&&r.mark.toUpperCase()===x.mark.toUpperCase()&&r.party.toUpperCase()===x.party.toUpperCase()&&r.date===x.date&&(!out||r.source===l.id))?'This shipping mark already exists for this product and date. Check History.':'')||
         checkMovement(rows,m)||'';
       if(error.textContent)return;
-      const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
+      const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(chosen.length?chosen.join(', '):l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
       if(!confirm(summary))return;
       busy=true;refresh.disabled=true;
       for(const f of fields)f.disabled=true;
