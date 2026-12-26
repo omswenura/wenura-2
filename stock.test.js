@@ -17,3 +17,22 @@ test('Nansha checks duplicate, backdated and excessive dispatches',()=>{
   assert.match(checkMovement(rows,{...next,qty:0.5}),/whole/);
 });
 
+
+const {warehouseLots,validateDispatch}=require('./public/stock');
+test('receipt allocation keeps suppliers separate and reads snapshot marks',()=>{
+  const a={...receipt,id:'a',ref:'Snapshot R7 WX03-161 - WX03-165 | TWS'};
+  const b={...receipt,id:'b',party:'Second',ref:'N1["B",3,0.3,1,"TWS"]'};
+  const c={...shipment,ref:'Snapshot R7 | Air | WX03-161'};
+  const d={...shipment,qty:10,ref:'N1["DX",1,0.1,1,"b",1]'};
+  const {lots,records}=warehouseLots([a,b,c,d]);
+  assert.equal(lots[0].left,18);
+  assert.equal(lots[0].mark,'WX03-161 - WX03-165');
+  assert.equal(lots[1].left,20);
+  assert.equal(lots[1].boxes,2);
+  assert.equal(lots[1].volume,0.2);
+  assert.equal(records[3].supplier,'Second');
+  assert.equal(records[3].method,'Sea freight');
+  assert.ok(validateDispatch(lots[1],21,2,0.2,b.date));
+  assert.ok(validateDispatch(lots[1],10,3,0.1,b.date));
+  assert.equal(validateDispatch(lots[1],20,2,0.2,b.date),undefined);
+});
