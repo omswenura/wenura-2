@@ -62,3 +62,17 @@ test('snapshot packing subtracts only later dispatches',()=>{
   assert.equal(lot.left,10);
   assert.equal(warehouseLots([a,b],pack).lots[0].boxes,2);
 });
+
+test('CBM uses unrounded proportions and preserves the complete balance',()=>{
+  const {cartonCBM}=require('./public/stock');
+  assert.equal(cartonCBM(.65,5),.13);
+  assert.equal(cartonCBM(.65,5,2),.26);
+  assert.equal(cartonCBM(.65,5,5),.65);
+  assert.equal(cartonCBM(1,3,2),.666667);
+  assert.equal(cartonCBM(.143,4,3),.10725);
+  assert.equal(cartonCBM(1,0),null);
+  assert.equal(cartonCBM(.65,5,6),null);
+  let remaining=1;
+  for(let n=7;n>0;n--) remaining=+(remaining-cartonCBM(remaining,n)).toFixed(6);
+  assert.equal(remaining,0);
+});
