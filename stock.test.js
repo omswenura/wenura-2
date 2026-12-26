@@ -76,3 +76,13 @@ test('CBM uses unrounded proportions and preserves the complete balance',()=>{
   for(let n=7;n>0;n--) remaining=+(remaining-cartonCBM(remaining,n)).toFixed(6);
   assert.equal(remaining,0);
 });
+
+test('piece allocation uses whole cartons and never invents uneven quantities',()=>{
+  const {cartonPieces}=require('./public/stock');
+  assert.deepEqual([0,1,2,3,4,5,6].map(n=>cartonPieces(2500,5,n)),[null,500,1000,1500,2000,2500,null]);
+  assert.equal(cartonPieces(1500,3,2),1000);
+  assert.equal(cartonPieces(701,7,2),null);
+  assert.equal(cartonPieces(701,7,7),701);
+  assert.equal(cartonPieces(500,0),null);
+  assert.equal(cartonPieces(500,5,1.5),null);
+});

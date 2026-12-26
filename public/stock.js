@@ -115,12 +115,17 @@ function cartonCBM(total,boxes,count=1){
   const n=BigInt(boxes);
   return Number((BigInt(units)*BigInt(count)+n/2n)/n)/1e6;
 }
+function cartonPieces(pieces,boxes,count=1){
+  if(![pieces,boxes,count].every(n=>Number.isSafeInteger(n)&&n>0)||count>boxes)return null;
+  if(count===boxes)return pieces;
+  return pieces%boxes===0?pieces/boxes*count:null;
+}
 function validateDispatch(l,qty,boxes,volume,date){
   if(!l||qty>l.left||date<l.date) return 'Check the available pieces and receipt date.';
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 async function showNansha(message=''){
   highlightNavigation('stock');
@@ -192,7 +197,7 @@ async function showNansha(message=''){
         return;
       }
       results.innerHTML='<div class="stats" style="margin-top:16px">'+[['Pieces on hand',sum(list,'left')],['Products',new Set(list.map(l=>l.sku)).size],['Cartons',list.every(l=>l.boxes!=null)?sum(list,'boxes'):'Incomplete'],['CBM (m³)',list.every(l=>l.volume!=null)?sum(list,'volume'):'Incomplete']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
-      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>',fmt(l.boxes),fmt(l.volume)+(l.boxes&&l.volume?'<small>'+fmt(cartonCBM(l.volume,l.boxes))+' / box</small>':''),esc(l.packing),'<button class="send">Send out</button>']));
+      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>'+(l.boxes?'<small>'+(cartonPieces(l.left,l.boxes)==null?'Uneven pack':fmt(cartonPieces(l.left,l.boxes))+' / box')+'</small>':''),fmt(l.boxes),fmt(l.volume)+(l.boxes&&l.volume?'<small>'+fmt(cartonCBM(l.volume,l.boxes))+' / box</small>':''),esc(l.packing),'<button class="send">Send out</button>']));
       results.querySelectorAll('.send').forEach((b,j)=>b.onclick=()=>view(2,list[j]));
     };
     $('whFind').oninput=draw;$('whFilter').onchange=draw;draw();
@@ -209,10 +214,11 @@ async function showNansha(message=''){
       field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+field('Supplier','party','maxlength="120" list="whSuppliers"')+field('Product description','description','maxlength="60"')}
     ${field(out?'Dispatch shipping mark':'Shipping mark','mark','maxlength="48"')}
     ${field('Number of cartons','cartons',whole)}
+    <label>Pieces per box<input name="perBox" readonly placeholder="—"></label>
     ${field(out?'Quantity dispatched (pieces)':'Number of pieces','qty',whole)}
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
-    </div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
+    </div><div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
     <datalist id="whSuppliers">${[...new Set(lots.map(l=>l.supplier))].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
     <div role="alert"></div><button class="save">Review ${out?'dispatch':'receipt'}</button></form>`;
     const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('[role=alert]');
@@ -231,16 +237,37 @@ async function showNansha(message=''){
         fmt(total)+' m³ ÷ '+fmt(boxes)+' cartons = '+fmt(unit)+' m³ per box (average)'+
         (out&&allocated!=null?' · '+count+' selected → '+fmt(allocated)+' m³ dispatched · '+fmt(+(total-allocated).toFixed(6))+' m³ left':'');
     }
-    fields.cartons.oninput=updateVolume;
-    if(!out)fields.volume.oninput=updateVolume;
-    updateVolume();
     let options=[],chosen=[];
+    function updatePieces(recalculate=true){
+      const l=selected(),count=Number(fields.cartons.value);
+      const boxes=out?(l?.boxes??(options.length||null)):count;
+      const pieces=out?l?.left:Number(fields.qty.value);
+      const unit=cartonPieces(pieces,boxes);
+      const suggested=cartonPieces(pieces,boxes,count);
+      const uneven=boxes>0&&pieces>0&&unit==null;
+      fields.perBox.value=unit==null?(uneven?'Uneven packing':''):fmt(unit);
+      if(out&&recalculate&&boxes){
+        fields.qty.value=suggested??'';
+        fields.qty.readOnly=count===boxes;
+      }
+      const actual=Number(fields.qty.value);
+      $('whPieces').textContent=uneven?
+        (out&&count===boxes?'Full quantity included.':out?'Uneven packing. Enter the actual pieces in the selected cartons.':'Pieces do not divide evenly. Partial dispatches will require actual counts.'):
+        unit==null?'':out&&count&&suggested?
+        (actual!==suggested?'Manual quantity. Verify the carton contents.':fmt(count)+' × '+fmt(unit)+' = '+fmt(suggested)+' pieces.')+
+        (actual>0&&actual<=pieces?' Remaining after dispatch: '+fmt(pieces-actual)+' pcs.':''):
+        'Assumes equal quantities in each carton.';
+    }
+    fields.cartons.oninput=()=>{updatePieces();updateVolume();};
+    fields.qty.oninput=()=>updatePieces(false);
+    if(!out)fields.volume.oninput=updateVolume;
+    updateVolume();updatePieces();
     if(out){
       const update=()=>{
         const l=selected();
         $('whSource').textContent=l?[l.description,l.supplier,'Receipt mark '+(l.mark||'—'),fmt(l.left)+' pcs available',fmt(l.boxes)+' cartons',fmt(l.volume)+' m³',l.packing].join(' · '):'Select the original receipt to see available stock.';
         fields.qty.max=l?l.left:0;
-        fields.qty.oninput=()=>{if(!options.length&&l&&+fields.qty.value===l.left){fields.cartons.value=l.boxes??'';fields.volume.value=l.volume??'';updateVolume();}};
+        fields.qty.oninput=()=>updatePieces(false);
         fields.date.min=l?l.date:'';
         fields.cartons.value=fields.volume.value=fields.qty.value=fields.mark.value=fields.packing.value='';
         options=l?availableCartons(l):[];
@@ -249,7 +276,7 @@ async function showNansha(message=''){
         pick.innerHTML='';
         fields.cartons.readOnly=!!options.length;
         fields.qty.readOnly=false;
-        updateVolume();
+        updateVolume();updatePieces();
         if(!options.length)return;
         pick.innerHTML='<div class="bar"><b>Choose original boxes</b><button type="button" id="whAll">'+(l.exits.length?'Select all remaining':'Send full range')+'</button><button type="button" id="whClear">Clear</button></div><div class="bar" id="whNumbers" style="margin:12px 0"></div><p id="whSelected" aria-live="polite"></p>';
         const numbers=$('whNumbers');
@@ -265,10 +292,11 @@ async function showNansha(message=''){
           fields.cartons.value=chosen.length||'';
           fields.qty.value=full?l.left:'';
           fields.qty.readOnly=full;
+          updatePieces();
           fields.volume.value=full?(l.volume??''):'';
           updateVolume();
           [...numbers.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',chosen.includes(options[j])));
-          $('whSelected').textContent=chosen.length+' of '+options.length+' selected · '+(full?'All remaining pieces included.':'Enter the actual pieces for the selected boxes.')+' You can change the dispatch mark.';
+          $('whSelected').textContent=chosen.length+' of '+options.length+' selected · '+(full?'All remaining pieces included.':'Verify the quantity before dispatch.')+' You can change the dispatch mark.';
         }
         for(const n of options){
           const btn=document.createElement('button');
