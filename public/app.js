@@ -446,7 +446,7 @@ function dashboard(){
   ${incomplete.length ? `<label for="remainingOrder">Product or purchase order</label><select id="remainingOrder">
     <option value="">Choose an incomplete PO…</option>${incomplete.map(({ record, count }) => `<option value="${esc(record.id)}">${esc(remainingOrderLabel(record, count))}</option>`).join('')}
   </select>` : '<p>No workflows with unchecked tasks.</p>'}</section>
-  <section class="panel history-search overview-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="e.g. battery capacity of AC10" autocomplete="off"><div id="historyResults" aria-live="polite"></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
+  <section class="panel history-search overview-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="Try part of a model, supplier or filename in any order" autocomplete="off"><div id="historyResults" aria-live="polite"></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   </div>
   <section class="overview-workflows" aria-labelledby="overview-workflow-title"><h2 id="overview-workflow-title">New order workflows</h2><div class="overview-workflow-grid">${flows.map(([id,flow])=>`<button type="button" class="overview-workflow-card" data-setup="${esc(id)}"><span class="overview-workflow-icon" aria-hidden="true">${workflowIcons[id] || '◇'}</span><span><strong>${esc(flow.title)}</strong><small>${flow.steps.length} steps</small></span><span class="overview-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>
   <aside class="overview-reference-card"><div><h2>Nansha warehouse</h2><p>Stock IN, OUT and current balances</p></div><button type="button" class="secondary" data-view="stock">Open Nansha stock</button></aside>
@@ -722,6 +722,52 @@ function searchSubject(text) {
     .replace(/(?:^| )(?:is|are|was|were|of|for|from|please|have|has|cost|made)(?:(?: (?:is|are|was|were|of|for|from|please|have|has|cost|made))*)$/g, '');
 }
 
+// Match fragments within a field, then combine words in any order across fields.
+function fragmentRank(query, values) {
+  const words=historyWords(query).split(' ').filter(w=>w&&!/^(?:of|the|for|please|show|find|me|what|is|are|from|give)$/.test(w));
+  if(!words.length)return Infinity;
+  const fields=values.filter(v=>v!=null&&v!=='').map(historyWords).filter(Boolean);
+  const compact=fields.map(f=>f.replaceAll(' ',''));
+  const joined=words.join('');
+  if(compact.includes(joined))return 0;
+  if(compact.some(f=>f.includes(joined)))return 1;
+  const tokens=fields.flatMap(f=>f.split(' '));
+  let score=1;
+  for(const w of new Set(words)){
+    if(tokens.includes(w))continue;
+    if(compact.some(f=>f.includes(w))){score++;continue;}
+    // Never silently exchange model numbers or numeric specifications.
+    if(w.length<4 || w.length>64 || /^\d+$/.test(w))return Infinity;
+    const digits=w.replace(/\D/g,'');
+    const near=tokens.some(t=>{
+      if(t.length<3||t.replace(/\D/g,'')!==digits)return false;
+      if(oneSearchEdit(w,t))return true;
+      if(w.length<5||digits||t.length<=w.length)return false;
+      for(let i=0;i+w.length<=t.length;i++)if(oneSearchEdit(w,t.slice(i,i+w.length)))return true;
+      return false;
+    });
+    if(!near)return Infinity;
+    score+=5;
+  }
+  return score;
+}
+
+function productFragments(query,records){
+  return records.map(record=>{
+    const fields=[record.name,record.po,record.brand,record.supplier,record.template,record.packagingDetails,
+      record.manufacturingCountry,record.productionDate,record.sku];
+    for(const [key,value] of Object.entries(record)){
+      if(key.startsWith('spec_')&&value!=null&&String(value).trim())fields.push(historySpecTitle(key),value);
+    }
+    for(const [label,,keys] of historyDetails){
+      if(keys.some(k=>record[k]!=null&&String(record[k]).trim()))fields.push(label);
+    }
+    const ranks=[fragmentRank(query,fields)];
+    for(const item of record.series_items||[])ranks.push(fragmentRank(query,[...fields,item.model,item.sku,item.colour]));
+    return {record,rank:Math.min(...ranks)};
+  }).filter(x=>Number.isFinite(x.rank)).sort((a,b)=>a.rank-b.rank);
+}
+
 function searchNameRank(subject, name, partial = false) {
   if (!subject || !name) return Infinity;
   if (subject === name) return 0;
@@ -751,7 +797,9 @@ function historyLookup(query, records) {
   if (/^when\b/.test(term)) details.unshift(['Production date', ['made'], ['productionDate']]);
   const candidates = details.flatMap(([label, aliases, keys]) => aliases.flatMap(alias => searchPhrases(term, alias).map(hit => {
     const model = historyModel(searchSubject(hit.rest));
-    const matches = findNames(model, false);
+    let matches = findNames(model, false);
+    if(!matches.length && model) matches=names.map(entry=>({...entry,rank:fragmentRank(model,entry.names)}))
+      .filter(x=>Number.isFinite(x.rank)).sort((a,b)=>a.rank-b.rank);
     return { label, keys, alias, model, matches, distance: hit.distance, modelRank: matches[0]?.rank ?? Infinity };
   }))).sort((first, second) => first.modelRank - second.modelRank || first.distance - second.distance || second.alias.length - first.alias.length);
   const requested = candidates[0];
@@ -810,12 +858,13 @@ function searchDocuments(query) {
         if (identifierRank >= 2 && knownIdentifiers.has(identifier)) return Infinity;
         return hit.distance ? identifierRank + 2 + hit.distance : identifierRank;
       })]);
-      const rank = Math.min(searchNameRank(historyModel(term), filename, true), ...typeRanks);
+      const fragments=fragmentRank(term,[file.original_name,...types,...identifiers,record.supplier,record.brand]);
+      const rank = Math.min(searchNameRank(historyModel(term), filename, true), ...typeRanks, fragments);
       if (Number.isFinite(rank)) results.push({ record, file, model, type, rank });
     }
   }
   if (!results.length) return null;
-  const ranked = results.some(result => result.rank < 2) ? results.filter(result => result.rank < 2) : closestSearchMatches(results);
+  const ranked = results.sort((a,b)=>a.rank-b.rank);
   const approximate = ranked[0].rank >= 2;
   const html = `<section class="document-search-results" aria-label="Matching documents">${approximate ? '<p>Closest matching documents</p>' : ''}<ul>${ranked.map(({ record, file, model, type }) =>
     `<li><div><strong>${esc(file.original_name)}</strong><small>${esc([type, model, record.po].filter(Boolean).join(' · '))}</small></div>
@@ -826,18 +875,23 @@ function searchDocuments(query) {
 function searchHistory(query){
   const output=$('historyResults');if(!output)return;
   if(!historyWords(query)){output.innerHTML='<p>Search previous production details, a filename, or a document type such as “packing list AC10”.</p>';return;}
-  const { matches, requested, model, exactName, approximate } = historyLookup(query, state.records);
-  const foundDocuments = requested && matches.length && !approximate ? null : searchDocuments(query);
-  const documents = exactName && foundDocuments?.approximate ? null : foundDocuments;
-  if (documents && !exactName && (!matches.length || !documents.approximate)) {
-    output.innerHTML = documents.html;
-    return;
+  let { matches, requested, model, exactName, approximate } = historyLookup(query, state.records);
+  const documents = searchDocuments(query);
+  const extra=requested&&matches.length?[]:productFragments(query,state.records);
+  if(!requested || !matches.length){
+    if(extra.length){
+      const primary=requested?[]:matches;
+      matches=[...new Set([...primary,...extra.map(x=>x.record)])];
+      requested=null;
+      approximate=!!approximate||extra.some(x=>x.rank>=6);
+    }
+    if(!matches.length && documents){output.innerHTML=documents.html;return;}
   }
   if (requested && !model) {
     output.innerHTML = '<p>Include the product or model, for example “battery capacity of AC10”.</p>';
     return;
   }
-  if(!matches.length){output.innerHTML='<p>No matching documents or previously produced products were found.</p>';return;}
+  if(!matches.length){output.innerHTML='<p>No matching products or documents were found.</p>';return;}
   if (requested) {
     const rows = matches.map(match => {
       const { record, item } = match;
@@ -846,11 +900,11 @@ function searchHistory(query){
         <td>${values.length ? values.map(esc).join('<br>') : 'Not recorded'}</td>
         <td><button type="button" class="link-button" data-open="${esc(record.id)}">${esc(record.po || 'Open order')}</button></td></tr>`;
     }).join('');
-    output.innerHTML = `${approximate ? '<p>Closest match for this question. Check the model and detail below.</p>' : ''}<div class="history-table history-detail"><table><thead><tr><th scope="col">Product / model</th>
+    output.innerHTML = `${documents?.html || ''}${approximate ? '<p>Closest match for this question. Check the model and detail below.</p>' : ''}<div class="history-table history-detail"><table><thead><tr><th scope="col">Product / model</th>
       <th scope="col">${esc(requested.label)}</th><th scope="col">Source PO</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     return;
   }
-  const fields=[['Product','name'],['Workflow','template'],['Production date','productionDate'],['PO number','po'],['Supplier','supplier'],['Unit price','unitPrice'],['Currency','currency'],['Packaging','packagingDetails'],['Quantity','quantity'],['MOQ','moq'],['Manufacturing country','manufacturingCountry']];
+  const fields=[['Product','name'],['Brand','brand'],['Workflow','template'],['Production date','productionDate'],['PO number','po'],['Supplier','supplier'],['Unit price','unitPrice'],['Currency','currency'],['Packaging','packagingDetails'],['Quantity','quantity'],['MOQ','moq'],['Manufacturing country','manufacturingCountry']];
   const specs=[...new Set(matches.flatMap(record=>Object.keys(record).filter(key=>key.startsWith('spec_'))))].sort();
   const value=(record,key)=>{
     if (key === 'template') return template(record.template)?.title || record.template;
@@ -859,7 +913,7 @@ function searchHistory(query){
   };
   if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
   const rows=[...fields,...specs.map(key=>[historySpecTitle(key),key])].map(([label,key])=>`<tr><th scope="row">${esc(label)}</th>${matches.map(record=>`<td>${esc(value(record,key)||'Not recorded')}</td>`).join('')}</tr>`).join('');
-  output.innerHTML=`${documents?.html || ''}<p>${approximate ? 'Closest matching products.' : `${matches.length} previously produced record${matches.length===1?'':'s'} found.`}</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  output.innerHTML=`${documents?.html || ''}<p>${approximate ? 'Closest matching products.' : `${matches.length} matching record${matches.length===1?'':'s'} found.`}</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function clearWorkspaceRecords() {
