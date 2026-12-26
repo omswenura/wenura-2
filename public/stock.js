@@ -55,7 +55,7 @@ function decodeCartons(all,code){
   const runs=code.split(',').map(r=>r.split('-').map(Number));
   return all.filter((_,i)=>runs.some(([a,b=a])=>i>=a&&i<=b));
 }
-function warehouseLots(rows) {
+function warehouseLots(rows,packing={}) {
   const records = rows.map(m=>{
     const x={...m,mark:m.ref, supplier:m.kind==='IN'?m.party:'',description:'',packing:'Unknown'};
     if(m.ref.startsWith('N1[')){
@@ -89,6 +89,21 @@ function warehouseLots(rows) {
     if(l.left<0) throw Error('Review unmatched dispatches for '+l.sku);
     if(l.boxes!=null) l.boxes=out.cartons==null?null:l.boxes-out.cartons;
     if(l.volume!=null) l.volume=out.cbm==null?null:+(l.volume-out.cbm).toFixed(6);
+  }
+  // Sheet H/I describe stock after the snapshot dispatches, not original receipt totals.
+  for(const l of lots){
+    if(!l.snapshot || !packing[l.snapshot] || l.date!=='2026-12-26')continue;
+    const [sku,pieces,boxes,volume]=packing[l.snapshot];
+    const later=l.exits.filter(e=>!e.snapshot);
+    if(sku!==l.sku || l.left+later.reduce((n,e)=>n+e.qty,0)!==pieces)continue;
+    const receipt=records.find(e=>e.id===l.id);
+    if(!l.exits.some(e=>e.snapshot)){
+      receipt.cartons=boxes; receipt.cbm=volume;
+    }else receipt.sheetNote=(pieces?'Snapshot balance':'Sheet reference only')+' · '+boxes+' cartons · '+volume+' m³';
+    if(!pieces)continue;
+    const remaining=boxes-later.reduce((n,e)=>n+e.cartons,0);
+    const cbm=+(volume-later.reduce((n,e)=>n+e.cbm,0)).toFixed(6);
+    if(remaining>0 && cbm>0){l.boxes=remaining;l.volume=cbm;}
   }
   return {lots,records};
 }
@@ -134,7 +149,7 @@ async function showNansha(message=''){
   const refresh=document.createElement('button');
   refresh.textContent='Refresh'; refresh.onclick=()=>showNansha();tabs.append(refresh);
   let rows,lots,records;
-  try {rows=await Workspace.stockHistory();({lots,records}=warehouseLots(rows));}
+  try {const [history,packing]=await Promise.all([Workspace.stockHistory(),Workspace.stockPacking()]);rows=history;({lots,records}=warehouseLots(rows,packing));}
   catch(e){body.textContent='Unable to load inventory. '+e.message;return;}
   if(!root.isConnected)return;
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
@@ -165,10 +180,10 @@ async function showNansha(message=''){
       if(history){
         list.sort((a,b)=>b.date.localeCompare(a.date));
         const sent=list.filter(m=>m.kind==='OUT');
-        results.innerHTML='<div class="hint">IN '+sum(list.filter(m=>m.kind==='IN'),'qty')+' pcs · OUT '+sum(sent,'qty')+' pcs · Sri Lanka '+sum(sent.filter(m=>m.party==='Sri Lanka'),'qty')+' · UAE '+sum(sent.filter(m=>m.party==='UAE'),'qty')+'</div>'+table(['Product','Supplier','Date','Type','Shipping mark','Cartons','Pieces','CBM','Packing','Destination / freight'],list.map(l=>[product(l),esc(l.supplier),esc(l.date)+(l.snapshot?'<small>Snapshot '+esc(l.snapshot)+'</small>':''),l.kind,mark(l)+(l.original?'<small>From '+esc(l.picked?.length?l.picked.join(", "):l.original)+'</small>':'')+(l.snapshot?'<small>'+esc(l.ref)+'</small>':''),fmt(l.cartons),fmt(l.qty),fmt(l.cbm),esc(l.packing),l.kind==='OUT'?esc(l.party)+'<small>'+esc(l.method)+'</small>':'—']));
+        results.innerHTML='<div class="hint">IN '+sum(list.filter(m=>m.kind==='IN'),'qty')+' pcs · OUT '+sum(sent,'qty')+' pcs · Sri Lanka '+sum(sent.filter(m=>m.party==='Sri Lanka'),'qty')+' · UAE '+sum(sent.filter(m=>m.party==='UAE'),'qty')+'</div>'+table(['Product','Supplier','Date','Type','Shipping mark','Cartons','Pieces','CBM','Packing','Destination / freight'],list.map(l=>[product(l),esc(l.supplier),esc(l.date)+(l.snapshot?'<small>Snapshot '+esc(l.snapshot)+'</small>':''),l.kind,mark(l)+(l.original?'<small>From '+esc(l.picked?.length?l.picked.join(", "):l.original)+'</small>':'')+(l.snapshot?'<small>'+esc(l.ref)+'</small>'+(l.sheetNote?'<small>'+esc(l.sheetNote)+'</small>':''):''),fmt(l.cartons),fmt(l.qty),fmt(l.cbm),esc(l.packing),l.kind==='OUT'?esc(l.party)+'<small>'+esc(l.method)+'</small>':'—']));
         return;
       }
-      results.innerHTML='<div class="stats" style="margin-top:16px">'+[['Pieces on hand',sum(list,'left')],['Products',new Set(list.map(l=>l.sku)).size],['Receipts in stock',list.length],['Suppliers',new Set(list.map(l=>l.supplier)).size]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
+      results.innerHTML='<div class="stats" style="margin-top:16px">'+[['Pieces on hand',sum(list,'left')],['Products',new Set(list.map(l=>l.sku)).size],['Cartons',list.every(l=>l.boxes!=null)?sum(list,'boxes'):'Incomplete'],['CBM (m³)',list.every(l=>l.volume!=null)?sum(list,'volume'):'Incomplete']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
       table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>',fmt(l.boxes),fmt(l.volume),esc(l.packing),'<button class="send">Send out</button>']));
       results.querySelectorAll('.send').forEach((b,j)=>b.onclick=()=>view(2,list[j]));
     };

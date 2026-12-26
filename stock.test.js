@@ -50,3 +50,15 @@ test('WX19 carton selection persists through remarking and full dispatch',()=>{
   assert.deepEqual(availableCartons(lots[0]),['WX19-02','WX19-04','WX19-05']);
   assert.deepEqual(availableCartons({...lots[0],exits:[{}]}),[]);
 });
+
+test('snapshot packing subtracts only later dispatches',()=>{
+  const a={...receipt,id:'a',date:'2026-12-26',ref:'Snapshot R7 A-01 - A-03 | Item'};
+  const b={...shipment,qty:10,ref:'Snapshot R7 | Air | A-01'};
+  const c={...shipment,qty:10,ref:'N1["A-02",1,0.1,1,"a",1]'};
+  const pack={R7:[a.sku,20,2,0.2]};
+  const lot=warehouseLots([a,b,c],pack).lots[0];
+  assert.equal(lot.boxes,1);
+  assert.equal(lot.volume,0.1);
+  assert.equal(lot.left,10);
+  assert.equal(warehouseLots([a,b],pack).lots[0].boxes,2);
+});

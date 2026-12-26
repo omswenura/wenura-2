@@ -286,6 +286,7 @@ const Workspace = (() => {
     get connected() { return connected; },
     get canQueue() { return connected || Boolean(vault); },
     get busy() { return busy; },
+    stockPacking: () => api.stockPacking(),
     stockHistory: () => api.stockHistory(),
     postStock: move => api.postStock(move),
     previewPoNumber: category => api.previewPoNumber(category),

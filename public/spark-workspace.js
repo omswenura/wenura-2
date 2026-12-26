@@ -156,6 +156,7 @@
     }
 
     return {
+      stockPacking: async () => JSON.parse((await get('sparkCatalogue/nanshaPacking20261226')).data?.lines || '{}'),
       stockHistory: () => list('nanshaMoves'),
       async postStock(move) {
         const path = 'nanshaBalances/' + move.sku;
