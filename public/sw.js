@@ -1,4 +1,4 @@
-const VERSION = 'wenura-private-v36';
+const VERSION = 'wenura-private-v37';
 const CACHE = VERSION + ':' + self.registration.scope;
 const ASSETS = [
   'index.html','style.css','mobile.css','workflow.js','app.js','stock.js','pwa.js','oms.png','onesam.png','x-pert.png',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const response = await fetch(event.request);
+      const response = await fetch(event.request, {cache:'no-cache'});
       // Cache only the published shell assets. API responses never reach this handler.
       if (response.ok && !response.redirected) await cache.put(shell ? index.href : url.href, response.clone());
       return response;
