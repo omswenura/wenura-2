@@ -179,8 +179,21 @@ function viewDocumentButton(record, file) {
     aria-label="View ${esc(file.original_name)}" ${Workspace.connected ? '' : 'disabled'}>View</button>`;
 }
 
+const shipmentWarehouses = ['Sri Lanka', 'UAE', 'Nansha'];
+function splitShipmentFields(types) {
+  if (!types.invoice || !types['packing-list']) return '';
+  return `<div id="shipmentFiles" hidden>
+    <p>Choose any available files. Each saved filename will include its warehouse and document type. You can add the rest later.</p>
+    ${shipmentWarehouses.map(warehouse => `<fieldset class="series-item"><legend>${warehouse}</legend>
+      <div class="spec-grid">${['invoice','packing-list'].map(category => `<label>${esc(types[category])}
+        <input type="file" data-warehouse="${warehouse}" data-category="${category}" aria-label="${warehouse} ${esc(types[category])}">
+      </label>`).join('')}</div></fieldset>`).join('')}
+  </div>`;
+}
+
 function documentPanel(record) {
   const types = record.workflow.document_types;
+  const splitFields = splitShipmentFields(types);
   const queued = Workspace.queued(record.id).filter(item => item.kind === 'document');
   const targets = documentTargets(record);
   const groups = new Map([['', { label: 'Shared series files', rows: [] }],
@@ -202,9 +215,13 @@ function documentPanel(record) {
     ${targets.length ? `<label for="documentTarget">Upload for</label><select id="documentTarget">
       <option value="">Shared series files</option>${targets.map(target => `<option value="${esc(target.ref)}">${esc(target.label)}</option>`).join('')}
     </select>` : ''}
-    <label for="documentType">Document type</label>
+    ${splitFields ? `<label for="uploadMode">Upload mode</label><select id="uploadMode">
+      <option value="standard">Standard upload</option>
+      <option value="split">Split shipment — invoices and packing lists</option></select>` : ''}
+    <div id="standardFiles"><label for="documentType">Document type</label>
     <select id="documentType">${Object.entries(types).map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select>
-    <label for="documentFiles">Choose files</label><input id="documentFiles" type="file" multiple>
+    <label for="documentFiles">Choose files</label><input id="documentFiles" type="file" multiple></div>
+    ${splitFields}
     <button type="button" class="primary" data-action="upload-documents" ${Workspace.canQueue ? '' : 'disabled'}>${Workspace.connected ? 'Upload files' : 'Queue files'}</button>
     ${[...groups.values()].filter(group => group.rows.length).map(group => `<div class="document-group">
       ${grouped ? `<h3>${esc(group.label)}</h3>` : ''}<ul>${group.rows.join('')}</ul></div>`).join('')}</section>`;
@@ -934,7 +951,7 @@ function updateWorkspaceRecords(records) {
   if (state.view === 'workflow' && current()) {
     // Refresh the workflow without discarding files the user is still selecting.
     setHeader();
-    if ($('documentFiles')?.files.length || $('packagingCostForm')?.dataset.dirty) {
+    if ([...document.querySelectorAll('.document-panel input[type=file]')].some(input => input.files.length) || $('packagingCostForm')?.dataset.dirty) {
       const costForm = $('packagingCostForm');
       const series = $('seriesSummary');
       if (series) series.outerHTML = seriesSummary(current());
@@ -977,30 +994,34 @@ async function openOrderDetails(record) {
 }
 
 async function queueDocuments(record) {
-  const input = $('documentFiles');
-  const files = [...input.files];
+  const split = $('uploadMode')?.value === 'split';
+  const inputs = split ? [...$('shipmentFiles').querySelectorAll('input')] : [$('documentFiles')];
+  const files = inputs.flatMap(input => [...input.files].map(file => {
+    const category = split ? input.dataset.category : $('documentType').value;
+    const prefix = split ? `[${input.dataset.warehouse}] ${record.workflow.document_types[category]} - ` : '';
+    return { file, category, name: prefix + file.name };
+  }));
   if (!files.length) throw new Error('Choose at least one file.');
-  if (files.some(file => file.size > 10485760 || file.name.length > 255)) {
-    throw new Error('Use filenames up to 255 characters and files up to 10 MiB.');
+  if (files.some(({file, name}) => file.size > 10485760 || name.length > 255)) {
+    throw new Error('Use files up to 10 MiB and filenames up to 255 characters including any warehouse and document type prefix.');
   }
-  if (Workspace.queuedDocumentBytes + files.reduce((total, file) => total + file.size, 0) > 41943040) {
+  if (Workspace.queuedDocumentBytes + files.reduce((total, {file}) => total + file.size, 0) > 41943040) {
     throw new Error('The document queue holds up to 40 MiB. Sync queued files before adding more.');
   }
-  const category = $('documentType').value;
   const targetId = $('documentTarget')?.value;
   const target = targetId && documentTargets(record).find(item => item.ref === targetId);
   if (targetId && !target) throw new Error('This series item has changed. Reopen the order and select the upload target again.');
   const series_item = target && { ref: target.ref, revision: target.revision, position: target.position, model: target.model };
   const items = [];
-  for (const file of files) {
+  for (const {file, category, name} of files) {
     items.push({
       kind: 'document', id: crypto.randomUUID(), finishId: crypto.randomUUID(),
-      command: { action: 'reserve_attachment', po_id: record.id, category, name: file.name, size: file.size,
+      command: { action: 'reserve_attachment', po_id: record.id, category, name, size: file.size,
         ...(series_item ? { series_item } : {}) },
       bytes: await WenuraVault.encodeFile(file), type: file.type || 'application/octet-stream'
     });
   }
-  await Workspace.enqueue(items, () => { input.value = ''; });
+  await Workspace.enqueue(items, () => { for (const input of inputs) input.value = ''; });
 }
 
 let documentPreviewUrl, documentPreviewSource;
@@ -1266,6 +1287,18 @@ document.body.addEventListener('click', event => {
 });
 
 document.body.addEventListener('change', event => {
+  if (event.target.id === 'uploadMode') {
+    const split = event.target.value === 'split';
+    const previous = $(split ? 'standardFiles' : 'shipmentFiles');
+    if ([...previous.querySelectorAll('input')].some(input => input.files.length)) {
+      event.target.value = split ? 'standard' : 'split';
+      window.alert('Upload or clear the selected files before switching modes.');
+      return;
+    }
+    $('standardFiles').hidden = split;
+    $('shipmentFiles').hidden = !split;
+    return;
+  }
   const field = event.target;
   if (field.id === 'remainingOrder') {
     const selected = state.records.find(record => record.id === field.value);
