@@ -484,7 +484,7 @@ function setup(templateId,record=null){
   <label><span id="orderNameLabel">Product / model</span><input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
-  <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':'No number reserved.'}</small></label>
+  <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':''}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Supplier<input name="supplier" list="supplierOptions" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Choose or type a supplier" autocomplete="off"><datalist id="supplierOptions"></datalist></label>
   <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice ?? '')}" placeholder="e.g. 4.50"></label>
@@ -582,7 +582,36 @@ function setup(templateId,record=null){
   bindBudField();
   if (!record) {
     const name = form.elements.name;
+    const preview = form.querySelector('#poPreview');
+    const help = form.querySelector('#poHelp');
+    let requestedCategory = null;
+    let request = 0;
+    async function refreshNumber() {
+      const category = name.value.trim() ? form.elements.template.value : '';
+      if (category === requestedCategory) return;
+      requestedCategory = category;
+      const token = ++request;
+      preview.value = '';
+      preview.placeholder = category ? 'Checking next number…' : 'Auto-generated';
+      help.textContent = category ? '' : 'Enter a product, model or series name to see the next PO number.';
+      if (!category) return;
+      try {
+        const number = await Workspace.previewPoNumber(category);
+        if (token !== request) return;
+        preview.value = number;
+        help.textContent = 'Next available number. Confirmed when you save.';
+      } catch {
+        if (token !== request) return;
+        requestedCategory = null;
+        preview.placeholder = 'Assigned on save';
+        help.textContent = 'Preview unavailable. The number will be assigned when you save online.';
+      }
+    }
     name.addEventListener('input', () => name.setCustomValidity(''));
+    name.addEventListener('input', refreshNumber);
+    name.addEventListener('change', refreshNumber);
+    form.elements.template.addEventListener('change', refreshNumber);
+    refreshNumber();
   }
   form.onsubmit = event => {
     event.preventDefault();
