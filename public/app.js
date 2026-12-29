@@ -438,11 +438,7 @@ function dashboard(){
   const remaining = incomplete.reduce((total, order) => total + order.count, 0);
   const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇' };
   $('screen').innerHTML=`<div class="overview-dashboard">
-  <section class="nansha-feature" aria-labelledby="nansha-title">
-    <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 21V8l10-5 10 5v13H2ZM6 21V10h12v11M6 14h12M6 17.5h12"/></svg>
-    <div><h2 id="nansha-title">Nansha warehouse</h2><p>Current stock · Stock IN · Stock OUT · Movement history</p></div>
-    <button type="button" class="primary" data-view="stock">Open warehouse <span aria-hidden="true">→</span></button>
-  </section>
+
   <section class="overview-hero" aria-labelledby="overview-title">
     <div class="overview-hero-copy">
       <img class="overview-oms" src="oms.png" width="812" height="375" alt="OMS — Connect with confidence">

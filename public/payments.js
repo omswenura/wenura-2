@@ -96,14 +96,14 @@
     const amounts=[...byCurrency(rows)].map(([code,t])=>
       `<span><b>${esc(code)}</b> Due now <b>${money(t.due)}</b> · Outstanding <b>${money(t.balance)}</b></span>`).join('');
     return `<details class="payStrip"><summary>
-      <b>Supplier payments</b>
+      <b class="paymentTitle">Payment Plan</b>
       ${Workspace.connected?'':'<em>Offline · Partial data</em>'}
       ${amounts||'<span>No invoices</span>'}
       ${count?'<b class="payCount">'+count+' reminder'+(count===1?'':'s')+'</b>':''}
       ${alerts.some(x=>x.overdue)?'<em>Overdue</em>':''}
       ${missing.length?'<span>'+missing.length+' PO'+(missing.length===1?'':'s')+' without invoices</span>':''}
       </summary>${chart(rows)}${entries.join('')}</details>
-      <button type="button" class="primary" data-pay="open">Payment plan &rarr;</button>`;
+      <button type="button" class="primary" data-pay="open"><span class="planFull">Payment plan</span><span class="planShort">Open</span> &rarr;</button>`;
   }
   function refresh(data) {
     records=data;

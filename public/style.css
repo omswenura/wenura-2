@@ -70,3 +70,19 @@
 #paymentBar .payStrip em {font-style:normal;font-weight:bold;color:#a02631}
 #paymentBar .primary {min-height:30px;padding:4px 10px}
 @container(max-width:520px){#paymentBar .payStrip summary {gap:4px 8px;font-size:12px}#paymentBar .payStrip summary span {flex-basis:100%;order:1}}
+
+.overviewTools .nansha-feature,.planShort {display:none}
+#workspaceApp:has(.overview-dashboard) .overviewTools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 16px}
+#workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin:0;min-width:0;padding:10px 14px;border-radius:12px;border-left:4px solid #bc0024}
+#workspaceApp:has(.overview-dashboard) .overviewTools .nansha-feature {grid-template-columns:auto minmax(0,1fr) auto}
+.overviewTools .nansha-feature svg {width:29px;height:29px}
+.overviewTools .nansha-feature h2,.overviewTools #paymentBar .paymentTitle {font-size:16px;color:#1d2939;letter-spacing:-.02em}
+.overviewTools .nansha-feature p {font-size:12px;margin:3px 0 0}
+#workspaceApp:has(.overview-dashboard) .overviewTools button.primary {grid-column:auto;width:auto;min-height:32px;padding:6px 12px;font-size:12px;border-radius:8px;white-space:nowrap}
+#workspaceApp:has(.overview-dashboard) #paymentBar .planFull {display:none}
+#workspaceApp:has(.overview-dashboard) #paymentBar .planShort {display:inline}
+#workspaceApp:has(.overview-dashboard) #paymentBar .payStrip summary {gap:4px 8px;font-size:12px}
+#workspaceApp:has(.overview-dashboard) #paymentBar .payStrip summary span {order:1;flex-basis:100%}
+#workspaceApp:has(.overview-dashboard) #paymentBar .payStrip[open] {grid-column:1/-1}
+#workspaceApp:has(.overview-dashboard) .overviewTools:has(details[open]) {align-items:start}
+@media(max-width:980px){#workspaceApp:has(.overview-dashboard) .overviewTools {grid-template-columns:minmax(0,1fr);gap:8px}}

@@ -69,7 +69,13 @@
     </section>
     <div id="workspaceApp" hidden>
     <section class="record-banner"><div><strong id="recordTitle">Purchasing control centre</strong><small id="recordMeta">Approved workflows and operational references</small></div><button class="new-small" data-action="new">＋ New PO</button></section>
-    <section id="paymentBar" class="completion-panel"></section><dialog id="paymentDesk"></dialog>
+    <div class="overviewTools">
+  <section class="nansha-feature" aria-labelledby="nansha-title">
+    <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 21V8l10-5 10 5v13H2ZM6 21V10h12v11M6 14h12M6 17.5h12"/></svg>
+    <div><h2 id="nansha-title">Nansha Warehouse</h2><p>Stock · Inbound · Outbound · History</p></div>
+    <button type="button" class="primary" data-view="stock">Open <span aria-hidden="true">→</span></button>
+  </section>
+    <section id="paymentBar" class="completion-panel"></section></div><dialog id="paymentDesk"></dialog>
     <div id="screen" tabindex="-1"></div>
     <dialog id="documentPreview" aria-labelledby="documentPreviewTitle">
       <header class="document-preview-header">
