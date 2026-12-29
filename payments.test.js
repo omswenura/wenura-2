@@ -62,10 +62,17 @@ test('Add invoice renders the selected PO without requiring an invoice input',as
   const bar={},form={querySelector:()=>({})},desk={showModal(){this.open=true},querySelector:()=>form},window={};
   require('node:vm').runInNewContext(require('node:fs').readFileSync('public/payments.js','utf8'),{
     document:{getElementById:id=>id==='paymentBar'?bar:desk},window,Workspace:{connected:true},
-    localStorage:{getItem:()=>null},esc:v=>v??'',setInterval:()=>{},crypto:require('node:crypto')
+    localStorage:{getItem:()=>null},esc:v=>v??'',setInterval:()=>{},FormData:class {get(){return ""}},crypto:require('node:crypto')
   });
   window.Payments.refresh([{...r,po:'TWS-2026-0001',name:'AC SERIOUS',supplier:'1703 BLUETOOTH',currency:'USD'}]);
   await desk.onclick({target:{closest:()=>({dataset:{pay:'new:0'}})}});
   assert.match(desk.innerHTML,/<output[^>]*>TWS-2026-0001<\/output>/);
   assert.doesNotMatch(desk.innerHTML,/<input name="number"/);
+});
+
+test('scheduled instalments do not count as money paid',()=>{
+  const {paymentSplit}=require('./public/payments');
+  assert.deepEqual(paymentSplit('100.50',['20','10.50'],[{amount:500}]),[3050,7000,9550]);
+  assert.deepEqual(paymentSplit('100',[''],[]),[0,10000,10000]);
+  assert.throws(()=>paymentSplit('100',['70','31'],[]));
 });

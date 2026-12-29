@@ -122,3 +122,41 @@
   #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar) {grid-template-columns:40px minmax(0,1fr) auto;padding:10px;gap:8px}
   #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature>svg,.walletArt) {width:40px;height:40px;padding:8px}
 }
+
+/* Invoice and payment editor */
+#paymentDesk:has(.invoiceEditor){padding:0;background:#f3f7f9;width:min(858px,96vw);max-height:94dvh;box-shadow:0 24px 90px #0a23394d}
+.invoiceHead,.invoiceActions,.invoicePreview {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.invoiceHead {padding:16px 24px;background:radial-gradient(circle at 80% 150%,#23766f,transparent 55%),#102f43;color:white}
+#paymentDesk .invoiceHead h2 {margin:3px 0 0;color:white;font-size:24px;letter-spacing:-.6px}
+#paymentDesk .invoiceHead button {background:none;color:#bde9e5;padding:0;border:0;box-shadow:none;font-size:13px;min-height:24px;margin:0}
+.invoiceId {padding:10px 16px;border:1px solid #ffffff38;border-radius:11px;background:#ffffff10;color:#d2f9f1;font-size:12px}
+.invoiceId output {display:block;color:white;font-size:18px;font-weight:750;margin-top:3px;letter-spacing:.4px}
+.invoiceEditor section,.invoicePreview {margin:12px 18px;background:white;border:1px solid #dae5ea;border-radius:13px;padding:14px 17px}
+#paymentDesk .invoiceEditor h3 {display:flex;gap:9px;align-items:center;margin:0;font-size:16px;color:#163248}
+.invoiceEditor h3 span {border-radius:7px;background:#dcf4ef;color:#11655f;padding:5px 7px;font-size:12px}
+#paymentDesk .invoiceEditor .payGrid {margin:12px 0 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+#paymentDesk .invoiceEditor .identity {grid-template-columns:1.3fr 1.3fr .7fr 1fr}
+#paymentDesk .invoiceEditor .dates {grid-template-columns:repeat(3,minmax(0,1fr))}
+.invoiceEditor label {display:block;line-height:1.4;color:#41586a;min-width:0;font-size:13px;font-weight:600}
+#paymentDesk .invoiceEditor :is(input:not([type=checkbox]),select) {width:100%;min-width:0;box-sizing:border-box;padding:8px 10px;margin-top:5px;border:1px solid #c9d7df;background:#fbfdfe;color:#142e42;border-radius:8px;font:inherit;font-weight:500;height:39px}
+#paymentDesk .invoiceEditor :is(input,select):focus {outline:2px solid #208a82;outline-offset:1px}
+.invoiceEditor .packingLink {display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-weight:400;line-height:1.45}
+.invoiceEditor input[type=checkbox] {accent-color:#08776e;flex:none;margin:2px 0;width:16px;height:16px}
+#paymentDesk .invoiceEditor [data-pay=part] {color:#09635e;background:#effaf8;border:1px dashed #87c6bc;margin:12px 0 0;padding:8px 13px;border-radius:8px;font-size:13px}
+#paymentDesk .invoiceEditor [data-pay=remove] {color:#aa2342;font-size:12px;justify-self:start}
+.invoicePreview {background:#e5f5f2;border-color:#c8e9e4;color:#30635f;font-size:12px}
+.invoicePreview b {display:block;color:#0b514d;font-size:17px;margin-top:4px;font-variant-numeric:tabular-nums}
+.invoiceActions {background:white;border-top:1px solid #dee8ec;padding:10px 20px}
+.invoiceActions p {flex:1;min-width:0}
+#paymentDesk .invoiceActions button {margin:0;border-radius:9px;padding:11px 20px}
+@media(max-width:700px){
+ #paymentDesk .invoiceEditor .identity,#paymentDesk .invoiceEditor .dates {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .invoiceEditor section,.invoicePreview {margin:10px;padding:12px}
+ .invoiceHead {padding:14px}
+}
+@media(max-width:460px){
+ #paymentDesk .invoiceEditor .payGrid {grid-template-columns:1fr}
+ .invoicePreview>div,.invoiceActions button {width:100%}
+ .invoiceActions p:empty {display:none}
+ .invoiceActions p:not(:empty) {flex-basis:100%}
+}

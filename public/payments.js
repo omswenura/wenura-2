@@ -54,6 +54,14 @@
   function totals(rows) {
     return [...byCurrency(rows)].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
   }
+  function paymentSplit(total, amounts, receipts) {
+    const value=cents(total);
+    const planned=amounts.reduce((sum,n)=>sum+(n?cents(n):0),0);
+    const paid=receipts.reduce((sum,p)=>sum+p.amount,0);
+    if(planned>value) throw Error('Deposit and instalments exceed the invoice total.');
+    if(paid>value) throw Error('Recorded payments exceed the invoice total.');
+    return [planned,value-planned,value-paid];
+  }
   function invoiceNumber(record, existing) {
     return existing?.number || record.po || '';
   }
@@ -65,7 +73,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -185,34 +193,63 @@
     const number=invoiceNumber(r,list[index]);
     const i=list[index]||{number,id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
     const deposit=i.parts.find(p=>p.kind==='Deposit');
-    desk.innerHTML=`${button('open','Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2>
-      <p>${title(r)} · ${esc(i.supplier)} · ${esc(i.number)}</p>
-      <form>${post?`<p>${esc(i.currency)} · Remaining ${money(calculate(r,i).balance)}. Payments cover scheduled instalments first, earliest date first.</p>
-      ${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
-      ${field('ref','Payment reference')}`:`
-      <div class="payGrid">${field('supplier','Supplier',i.supplier)}<label>Invoice number (automatic)<output style="display:block;padding:6px 8px;background:#e5f7f4;color:#115653;border-radius:6px;font-weight:700">${esc(number)}</output></label>
-      ${field('product','Product / model',i.product)}
-      ${field('currency','Currency',i.currency,'text','required pattern="USD|LKR|AED|CNY" title="USD, LKR, AED or CNY" '+(i.receipts.length?'readonly':''))}
-      ${amount('total','Invoice total',i.total)}
-      ${field('expected','Expected finish',i.expected,'date','')}
-      ${field('finished','Confirmed production finish',i.finished,'date','max="'+today()+'"')}
-      ${field('credit','Credit due date (optional)',i.credit,'date','')}</div>
-      <label><input type="checkbox" name="link" ${i.link?'checked':''}> Make balance due when PO packing is confirmed if no finish date or credit date is set</label>
-      <p>Leave deposit blank if none. For credit, enter the agreed maturity date.</p>
-      <div class="payGrid">${amount('deposit','Deposit',deposit?.amount,'')}${field('depositDate','Deposit due',deposit?.date,'date','')}</div>
-      <div id="parts"></div>${button('part','+ Production instalment')}` }
-      <p role="alert"></p><button class="primary" type="submit">Confirm and save</button></form>`;
+    desk.innerHTML=`<div class="invoiceEditor">
+      <div class="invoiceHead">
+        <div>${button('open','← Payment plan')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
+        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(number)}</output></div>
+      </div>
+      <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
+        <p>${esc(i.currency)} ${money(calculate(r,i).balance)} outstanding. Payments cover the earliest scheduled amounts first.</p>
+        <div class="payGrid">${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
+        ${field('ref','Payment reference')}</div></section>`:`
+        <section><h3><span>01</span> Invoice details</h3>
+          <div class="payGrid identity">${field('supplier','Supplier',i.supplier)}${field('product','Product / model',i.product)}
+          <label>Currency<select name="currency" required ${i.receipts.length?'disabled':''}>
+          ${['USD','LKR','AED','CNY'].includes(i.currency)?'':'<option value="">Select</option>'}
+          ${['USD','LKR','AED','CNY'].map(c=>`<option ${i.currency===c?'selected':''}>${c}</option>`).join('')}</select></label>
+          ${amount('total','Invoice total',i.total)}</div>
+        </section>
+        <section><h3><span>02</span> Production &amp; credit terms</h3>
+          <div class="payGrid dates">${field('expected','Expected finish',i.expected,'date','')}
+          ${field('finished','Confirmed finish',i.finished,'date','max="'+today()+'"')}
+          ${field('credit','Credit due date (optional)',i.credit,'date','')}</div>
+          <label class="packingLink"><input type="checkbox" name="link" ${i.link?'checked':''}> Use packing confirmation as the payment trigger when both confirmed finish and credit due date are blank.</label>
+        </section>
+        <section><h3><span>03</span> Payment schedule</h3>
+          <div class="payGrid">${amount('deposit','Deposit (optional)',deposit?.amount,'')}${field('depositDate','Deposit due',deposit?.date,'date','')}</div>
+          <div id="parts"></div>${button('part','+ Add production instalment')}
+        </section>
+        <div class="invoicePreview" aria-live="polite"></div>`}
+        <div class="invoiceActions"><p role="alert"></p><button class="primary" type="submit">Confirm and save →</button></div>
+      </form></div>`;
+    desk.scrollTop=0;
     const form=desk.querySelector('form');
+    function preview() {
+      const node=form.querySelector('.invoicePreview');
+      const data=new FormData(form);
+      const currency=i.receipts.length?i.currency:data.get('currency');
+      if(!data.get('total')||!currency) {
+        node.textContent='Enter the invoice total and currency to preview the payment split.';
+        return;
+      }
+      try {
+        const values=paymentSplit(data.get('total'),[data.get('deposit'),...data.getAll('partial')],i.receipts);
+        node.innerHTML=['Deposit + instalments','Final scheduled amount','Outstanding after payments'].map((label,k)=>
+          `<div>${label}<b>${esc(currency)} ${money(values[k])}</b></div>`).join('');
+      } catch(error) { node.textContent=error.message; }
+    }
     function add(p={}) {
       const line=document.createElement('div');
       line.className='payGrid';
       line.innerHTML=amount('partial','Instalment',p.amount)+field('when','Due date',p.date,'date')+button('remove','Remove instalment');
-      line.querySelector('button').onclick=()=>line.remove();
+      line.querySelector('button').onclick=()=>{line.remove();preview();};
       form.querySelector('#parts').append(line);
     }
     if(!post) {
-      form.querySelector('[data-pay=part]').onclick=()=>add();
+      form.querySelector('[data-pay=part]').onclick=()=>{add();preview();};
       i.parts.filter(p=>p.kind!=='Deposit').forEach(add);
+      form.oninput=preview;
+      preview();
     }
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -226,6 +263,7 @@
           next.receipts.push({amount:cents(get('paid')),date:get('date'),ref:get('ref')});
         } else {
           for(const k of ['supplier','product','currency','expected','finished','credit']) next[k]=get(k);
+          if(i.receipts.length) next.currency=i.currency;
           next.number=number;
           if(!next.supplier||!next.number||!next.product) throw Error('Supplier, invoice number and product are required.');
           if(duplicateInvoice(rows,r,next)) throw Error('Invoice already recorded for this supplier. For another product on this PO, enter its distinct model.');
