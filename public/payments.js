@@ -38,7 +38,7 @@
     const alert=balance>0 && (due>0 || s.final || finish || (i.expected && i.expected<=date));
     return {r,i,paid,balance,due,overdue,pending,finish,alert:!!alert};
   }
-  function totals(rows) {
+  function byCurrency(rows) {
     const map=new Map();
     for(const row of rows) {
       const c=row.i.currency;
@@ -49,14 +49,58 @@
         if(!Number.isSafeInteger(t[k])) throw Error('Total exceeds supported range.');
       }
     }
-    return [...map].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
+    return map;
   }
-  if(typeof module!=='undefined') {module.exports={calculate,cents,totals};return;}
+  function totals(rows) {
+    return [...byCurrency(rows)].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
+  }
+  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
   const button=(key,label)=>`<button type="button" class="secondary" data-pay="${key}">${label}</button>`;
   const title=r=>esc(r.po+' · '+r.name);
+  function chart(items) {
+    return [...byCurrency(items)].map(([currency,t])=>{
+      const total=t.balance+t.paid;
+      if(!Number.isSafeInteger(total)) throw Error('Total exceeds supported range.');
+      const later=t.balance-t.due;
+      const pct=n=>total?100*n/total:0;
+      const segments=[['Paid',t.paid,'green'],['Due now',t.due,'orange'],['Not yet due',later,'blue']];
+      const share=pct(t.paid);
+      return `<div class="payChart">
+        <div class="payLine"><b>${esc(currency)} &nbsp; ${money(total)} invoiced</b>
+        <span>${share>0&&share<1?'&lt;1':t.balance&&share>99?'&gt;99':Math.round(share)}% paid</span></div>
+        <div class="payTrack" aria-hidden="true">${segments.map(([,n,color])=>`<i class="${color}" style="width:${pct(n)}%"></i>`).join('')}</div>
+        <div class="payFigures">${segments.map(([label,n,color])=>`<div><span><i class="${color}"></i>${label}</span><b>${money(n)}</b></div>`).join('')}
+        <div><span>Total outstanding</span><b>${money(t.balance)}</b></div></div>
+      </div>`;
+    }).join('') || '<p>No supplier invoices recorded yet.</p>';
+  }
+  function focusList(alerts,gaps) {
+    const priority=x=>x.overdue?0:x.due?1:2;
+    const ordered=alerts.slice().sort((a,b)=>priority(a)-priority(b)||
+      (a.i.finished||'9999').localeCompare(b.i.finished||'9999'));
+    const count=ordered.length+gaps.length;
+    const entries=ordered.map(x=>{
+      const {i}=x;
+      const label=x.overdue?'Overdue':x.due?'Due now':'Review';
+      const when=x.pending[0]?.date;
+      const reason=x.due?i.currency+' '+money(x.due):i.credit?'Credit due '+i.credit:'Check production';
+      return `<button type="button" class="payRow" data-pay="invoice:${rows.indexOf(x)}">
+        <span class="payTag p${priority(x)}">${label}</span>
+        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(i.number)}</small></span>
+        <span><b>${esc(reason)}</b><small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`;
+    });
+    for(const r of gaps) entries.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
+    return `<div class="payLine"><strong>Supplier payments</strong>
+      <button type="button" class="primary" data-pay="open">Payment plan &rarr;</button></div>
+      ${Workspace.connected?'':'<p>Offline · Partial records only. Sync before paying.</p>'}
+      ${chart(rows)}
+      <div class="payLine payNote"><b>${count?count+' reminder'+(count===1?'':'s'):'No active reminders'}</b>
+      <span>${missing.length?missing.length+' PO'+(missing.length===1?'':'s')+' without invoices · excluded from totals':'All POs covered'}</span></div>
+      ${entries.slice(0,3).join('')}${count>3?`<details><summary>Show ${count-3} more</summary>${entries.slice(3).join('')}</details>`:''}`;
+  }
   function refresh(data) {
     records=data;
     active=true;
@@ -66,9 +110,7 @@
       const alerts=rows.filter(x=>x.alert);
       const gaps=missing.filter(r=>stage(r).final);
       const names=[...alerts.map(x=>x.i.number+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
-      bar.innerHTML=`<div><strong>Supplier payments · ${names.length} reminders</strong>
-        <p>${esc(names.slice(0,3).join(' / '))} ${names.length>3?' + more':''}</p>
-        <small>${esc(totals(rows))} · ${missing.length} POs without invoices</small></div>${button('open','Payment plan')}`;
+      bar.innerHTML=focusList(alerts,gaps);
       if(desk.open && !editing) overview();
       const key=today()+JSON.stringify(names);
       if(names.length && key!==last && localStorage.getItem('supplierAlerts')==='on' && window.Notification?.permission==='granted'){
@@ -96,14 +138,14 @@
     const rank=x=>!x.balance?3:x.due?0:x.alert?1:2;
     desk.innerHTML=`<header>${button('close','Close')}<h2>Purchasing payment plan</h2></header>
       <p>${today()} · Sri Lanka · ${Workspace.connected?'Last synced records':'Offline · partial records only'}</p>
-      <article><b>All recorded invoices</b><p>${esc(totals(rows)||'No invoices recorded')}</p>
+      <article><b>All recorded invoices</b>${chart(rows)}
       Outstanding includes future payments. Totals exclude unentered invoices. Sync before paying.</article>
       ${button('add','+ Add invoice')} ${button('notify',localStorage.getItem('supplierAlerts')==='on'?'Disable desktop alerts':'Enable desktop alerts')}
       <p>Daily alerts while open. Confirm each finish date for payment order. Credit balances follow the agreed due date.</p>
-      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3><b>${esc(totals(group))}</b>
+      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}
       ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
         const {i,r}=x,idx=rows.indexOf(x);
-        return `<article><strong>${esc(i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
+        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
         <p>${title(r)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
         <p><b>${!x.balance?'Settled':x.overdue?'Overdue '+money(x.overdue):x.due?'Payment due':x.alert?'Review production / credit terms':'Scheduled'}</b>
         · Due now ${money(x.due)} · Outstanding ${money(x.balance)} · Paid ${money(x.paid)}</p>
@@ -199,6 +241,14 @@
     const action=e.target.closest('[data-pay]')?.dataset.pay;
     if(!action) return;
     const [key,n]=action.split(':');
+    if(key==='invoice') {
+      overview();
+      desk.showModal();
+      const target=document.getElementById('payInvoice'+n);
+      target.focus();
+      target.scrollIntoView({block:'center'});
+    }
+    if(key==='new'&&!desk.open) desk.showModal();
     if(key==='close') desk.close();
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
     if(key==='add') {

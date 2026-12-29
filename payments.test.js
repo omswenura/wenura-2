@@ -30,3 +30,17 @@ test('independent invoice balances and currency totals',()=>{
   assert.throws(()=>at({...i,receipts:[{amount:10011}]}));
   assert.throws(()=>cents('0.001'));
 });
+test('dashboard splits paid, due and future without counting outstanding twice',()=>{
+  const bar={},desk={},window={};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync('public/payments.js','utf8'),{
+    document:{getElementById:id=>id==='paymentBar'?bar:desk},window,Workspace:{connected:true},
+    localStorage:{getItem:()=>null},esc:String,setInterval:()=>{}
+  });
+  const invoice={...i,total:1000000,parts:[],finished:'2026-01-01',receipts:[{amount:500000}],product:'AC SERIOUS',number:'1',supplier:'Test'};
+  window.Payments.refresh([{...r,payment_plan:JSON.stringify([invoice])}]);
+  assert.match(bar.innerHTML,/10,000.00 invoiced/);
+  assert.match(bar.innerHTML,/50% paid/);
+  assert.match(bar.innerHTML,/1 reminder</);
+  assert.match(bar.innerHTML,/data-pay="invoice:0"/);
+  assert.match(bar.innerHTML,/Not yet due<\/span><b>0.00/);
+});

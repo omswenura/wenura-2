@@ -20,3 +20,31 @@
 #paymentDesk input[type=checkbox] {width:auto}
 #paymentDesk [role=alert] {color:#ae3317}
 #paymentBar {margin:12px 0;overflow-wrap:anywhere;flex-wrap:wrap}
+#paymentBar {display:block;background:white;color:#142f46;border:1px solid #dce5eb;border-radius:18px;padding:clamp(14px,2vw,24px);container-type:inline-size;box-shadow:0 4px 15px #183d5608}
+#paymentBar strong {font-size:19px}
+.payLine {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.payChart {font-size:14px;font-variant-numeric:tabular-nums;margin:14px 0;container-type:inline-size}
+.payChart .payLine span {color:#086958;font-weight:700}
+.payTrack {display:flex;border-radius:8px;overflow:hidden;height:12px;margin:10px 0 14px;gap:0}
+.payChart .green {background:#098578}
+.payChart .orange {background:#ed842c}
+.payChart .blue {background:#5581cc}
+.payFigures {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.payFigures>div {padding:9px 10px;border-radius:10px;background:#f5f8fa;overflow-wrap:anywhere}
+.payFigures>div:last-child {background:#e8f0f8}
+.payFigures span,.payNote,.payRow small {color:#516578;font-size:13px}
+.payFigures i {display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.payFigures b {display:block;font-size:clamp(16px,2.3cqi,22px);margin-top:4px}
+.payNote {border-top:1px solid #dfebef;padding:13px 0 6px}
+#paymentBar .payRow {width:100%;display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:12px;background:#fff;border:1px solid #dce6ed;padding:12px;color:#17314a;border-radius:11px;margin-top:6px;white-space:normal;height:auto}
+#paymentBar .payRow:hover {background:#f1f7fa;border-color:#85b3ca}
+.payRow span:last-child {text-align:right}
+.payRow small {display:block;font-weight:400;margin-top:3px}
+.payTag {padding:5px 9px;border-radius:7px;font-size:12px;font-weight:700}
+.payTag.p0 {color:#a02631;background:#ffe9e8}
+.payTag.p1 {color:#8f4208;background:#fff0dd}
+.payTag.p2 {color:#254d94;background:#edf3ff}
+#paymentBar summary {cursor:pointer;margin-top:10px}
+#paymentDesk article:focus {outline:3px solid #098578}
+@container(max-width:640px){.payFigures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:470px){#paymentBar .payRow{grid-template-columns:1fr auto;gap:6px}.payRow .payTag{grid-column:1/-1;justify-self:start}.payRow span{min-width:0;overflow-wrap:anywhere}}
