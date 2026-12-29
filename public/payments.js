@@ -1,0 +1,227 @@
+(() => {
+  const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Colombo'}).format(new Date());
+  function cents(value) {
+    if (!/^\d{1,11}(\.\d{1,2})?$/.test(value)) throw Error('Enter an amount with up to two decimals.');
+    const [whole, fraction=''] = value.split('.');
+    return Number(whole)*100 + Number(fraction.padEnd(2,'0'));
+  }
+  const money = n => (n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const invoices = r => JSON.parse(r.payment_plan || '[]');
+  function stage(r) {
+    const next = r.workflow.steps.find(s=>!r.done[s.id]);
+    const marked = key => r.done[r.template+'-dispatch-'+key];
+    return {packed:!!marked('packed'), final:r.completed || next?.id.includes('-dispatch-') ||
+      Object.keys(r.done).some(k=>k.includes('-dispatch-') && r.done[k]),
+      label:next ? next.number+' · '+next.label : 'All steps checked'};
+  }
+  function calculate(r,i,date=today()) {
+    const s=stage(r);
+    const paid=i.receipts.reduce((a,x)=>a+x.amount,0);
+    const balance=i.total-paid;
+    const schedule=[...i.parts].sort((a,b)=>a.date.localeCompare(b.date));
+    const rest=i.total-schedule.reduce((a,x)=>a+x.amount,0);
+    if(rest<0 || balance<0 || !Number.isSafeInteger(balance)) throw Error('Check invoice total, instalments and payments.');
+    const finish=i.finished || (i.link && s.packed ? 'Confirmed by PO' : '');
+    const finalDate=i.credit || (finish ? (i.finished || '0000') : '');
+    if(rest) schedule.push({kind:'Balance',amount:rest,date:finalDate});
+    schedule.sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
+    let available=paid,due=0,overdue=0;
+    const pending=[];
+    for(const part of schedule) {
+      const left=Math.max(0,part.amount-available);
+      available=Math.max(0,available-part.amount);
+      if(!left) continue;
+      pending.push({...part,left});
+      if(part.date && part.date<=date) due+=left;
+      if(part.date && part.date!=='0000' && part.date<date) overdue+=left;
+    }
+    const alert=balance>0 && (due>0 || s.final || finish || (i.expected && i.expected<=date));
+    return {r,i,paid,balance,due,overdue,pending,finish,alert:!!alert};
+  }
+  function totals(rows) {
+    const map=new Map();
+    for(const row of rows) {
+      const c=row.i.currency;
+      if(!map.has(c)) map.set(c,{due:0,balance:0,paid:0});
+      const t=map.get(c);
+      for(const k of Object.keys(t)) {
+        t[k]+=row[k];
+        if(!Number.isSafeInteger(t[k])) throw Error('Total exceeds supported range.');
+      }
+    }
+    return [...map].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
+  }
+  if(typeof module!=='undefined') {module.exports={calculate,cents,totals};return;}
+  const desk=document.getElementById('paymentDesk');
+  const bar=document.getElementById('paymentBar');
+  let records=[],rows=[],active=false,last='',missing=[],editing=false;
+  const button=(key,label)=>`<button type="button" class="secondary" data-pay="${key}">${label}</button>`;
+  const title=r=>esc(r.po+' · '+r.name);
+  function refresh(data) {
+    records=data;
+    active=true;
+    try {
+      rows=data.flatMap(r=>invoices(r).map(i=>calculate(r,i)));
+      missing=data.filter(r=>!invoices(r).length);
+      const alerts=rows.filter(x=>x.alert);
+      const gaps=missing.filter(r=>stage(r).final);
+      const names=[...alerts.map(x=>x.i.number+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
+      bar.innerHTML=`<div><strong>Supplier payments · ${names.length} reminders</strong>
+        <p>${esc(names.slice(0,3).join(' / '))} ${names.length>3?' + more':''}</p>
+        <small>${esc(totals(rows))} · ${missing.length} POs without invoices</small></div>${button('open','Payment plan')}`;
+      if(desk.open && !editing) overview();
+      const key=today()+JSON.stringify(names);
+      if(names.length && key!==last && localStorage.getItem('supplierAlerts')==='on' && window.Notification?.permission==='granted'){
+        last=key;
+        const options={body:names.join(' / '),tag:'supplier-payments'};
+        if(navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(reg=>reg.showNotification('Review supplier payments',options)).catch(()=>{});
+        else try {new Notification('Review supplier payments',options);} catch {}
+      }
+    } catch(e) {
+      bar.textContent='Payment summary unavailable. '+e.message;
+      if(desk.open) desk.close();
+    }
+  }
+  function timeline(r) {
+    return `<small>Production date ${esc(r.productionDate||'—')} · PO deadline ${esc(r.deadline||'—')} · ${esc(stage(r).label)}</small>`;
+  }
+  function overview() {
+    editing=false;
+    const groups=new Map();
+    for(const row of rows) {
+      const key=row.i.supplier.trim().toLowerCase();
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    const rank=x=>!x.balance?3:x.due?0:x.alert?1:2;
+    desk.innerHTML=`<header>${button('close','Close')}<h2>Purchasing payment plan</h2></header>
+      <p>${today()} · Sri Lanka · ${Workspace.connected?'Last synced records':'Offline · partial records only'}</p>
+      <article><b>All recorded invoices</b><p>${esc(totals(rows)||'No invoices recorded')}</p>
+      Outstanding includes future payments. Totals exclude unentered invoices. Sync before paying.</article>
+      ${button('add','+ Add invoice')} ${button('notify',localStorage.getItem('supplierAlerts')==='on'?'Disable desktop alerts':'Enable desktop alerts')}
+      <p>Daily alerts while open. Confirm each finish date for payment order. Credit balances follow the agreed due date.</p>
+      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3><b>${esc(totals(group))}</b>
+      ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
+        const {i,r}=x,idx=rows.indexOf(x);
+        return `<article><strong>${esc(i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
+        <p>${title(r)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
+        <p><b>${!x.balance?'Settled':x.overdue?'Overdue '+money(x.overdue):x.due?'Payment due':x.alert?'Review production / credit terms':'Scheduled'}</b>
+        · Due now ${money(x.due)} · Outstanding ${money(x.balance)} · Paid ${money(x.paid)}</p>
+        ${x.pending.map(p=>esc(p.kind)+' '+money(p.left)+' · '+esc(p.date==='0000'?'Due on packing':p.date||'On completion')).join('<br>')}
+        <details><summary>Schedule & payment history</summary>
+        ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
+        <p>Final balance · ${esc(i.credit||'On completion')}</p>
+        ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)).join('<br>')}</details>
+        ${button('edit:'+idx,'Edit invoice')} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
+      }).join('')}`).join('')}
+      <h3>POs without invoices · ${missing.length}</h3>
+      ${missing.map(r=>`<article>${title(r)} · ${esc(r.supplier)}<p>${timeline(r)}</p>${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('')}`;
+  }
+  const field=(name,label,value='',type='text',extra='required')=>
+    `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" maxlength="120" ${extra}></label>`;
+  const amount=(name,label,n,extra='required')=>field(name,label,n==null?'':(n/100).toFixed(2),'number','min="0.01" step="0.01" '+extra);
+  function editor(r,index=-1,post=false) {
+    editing=true;
+    const list=invoices(r);
+    const i=list[index]||{id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
+    const deposit=i.parts.find(p=>p.kind==='Deposit');
+    desk.innerHTML=`${button('open','Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2>
+      <p>${title(r)} · ${esc(i.supplier)} · ${esc(i.number)}</p>
+      <form>${post?`<p>${esc(i.currency)} · Remaining ${money(calculate(r,i).balance)}. Payments cover scheduled instalments first, earliest date first.</p>
+      ${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
+      ${field('ref','Payment reference')}`:`
+      <div class="payGrid">${field('supplier','Supplier',i.supplier)}${field('number','Invoice number',i.number)}
+      ${field('product','Product / model',i.product)}
+      ${field('currency','Currency',i.currency,'text','required pattern="USD|LKR|AED|CNY" title="USD, LKR, AED or CNY" '+(i.receipts.length?'readonly':''))}
+      ${amount('total','Invoice total',i.total)}
+      ${field('expected','Expected finish',i.expected,'date','')}
+      ${field('finished','Confirmed production finish',i.finished,'date','max="'+today()+'"')}
+      ${field('credit','Credit due date (optional)',i.credit,'date','')}</div>
+      <label><input type="checkbox" name="link" ${i.link?'checked':''}> Make balance due when PO packing is confirmed if no finish date or credit date is set</label>
+      <p>Leave deposit blank if none. For credit, enter the agreed maturity date.</p>
+      <div class="payGrid">${amount('deposit','Deposit',deposit?.amount,'')}${field('depositDate','Deposit due',deposit?.date,'date','')}</div>
+      <div id="parts"></div>${button('part','+ Production instalment')}` }
+      <p role="alert"></p><button class="primary" type="submit">Confirm and save</button></form>`;
+    const form=desk.querySelector('form');
+    function add(p={}) {
+      const line=document.createElement('div');
+      line.className='payGrid';
+      line.innerHTML=amount('partial','Instalment',p.amount)+field('when','Due date',p.date,'date')+button('remove','Remove instalment');
+      line.querySelector('button').onclick=()=>line.remove();
+      form.querySelector('#parts').append(line);
+    }
+    if(!post) {
+      form.querySelector('[data-pay=part]').onclick=()=>add();
+      i.parts.filter(p=>p.kind!=='Deposit').forEach(add);
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const submit=form.querySelector('[type=submit]');
+      const fd=new FormData(form);
+      const get=k=>fd.get(k)?.trim()||'';
+      try {
+        const next=structuredClone(i);
+        if(post) {
+          if(!get('ref')||i.receipts.some(p=>p.ref===get('ref'))) throw Error('Enter a unique payment reference for this invoice.');
+          next.receipts.push({amount:cents(get('paid')),date:get('date'),ref:get('ref')});
+        } else {
+          for(const k of ['supplier','number','product','currency','expected','finished','credit']) next[k]=get(k);
+          if(!next.supplier||!next.number||!next.product) throw Error('Supplier, invoice number and product are required.');
+          if(rows.some(x=>(x.r.id!==r.id||x.i.id!==i.id)&&x.i.supplier.toLowerCase()===next.supplier.toLowerCase()&&x.i.number.toLowerCase()===next.number.toLowerCase())) throw Error('Invoice already recorded for this supplier.');
+
+          next.link=fd.has('link');
+          next.total=cents(get('total'));
+          next.parts=[];
+          if(get('deposit')||get('depositDate')) {
+            if(!get('depositDate')) throw Error('Enter the deposit due date.');
+            next.parts.push({kind:'Deposit',amount:cents(get('deposit')),date:get('depositDate')});
+          }
+          fd.getAll('partial').forEach((v,j)=>next.parts.push({kind:'Production',amount:cents(v),date:fd.getAll('when')[j]}));
+        }
+        const result=calculate(r,next);
+        if(!confirm(`Save ${next.supplier} / ${next.number}? Remaining ${next.currency} ${money(result.balance)}`)) return;
+        const updated=list.slice();
+        updated[index<0?list.length:index]=next;
+        const payment_plan=JSON.stringify(updated);
+        if(payment_plan.length>100000) throw Error('This PO has reached its payment history limit.');
+        submit.disabled=true;
+        let failure;
+        const ok=await Workspace.run(async()=>{
+          const saved=await Workspace.command({action:'edit',po_id:r.id,expected_revision:r.revision,fields:{payment_plan}});
+          if(saved?.payment_plan!==payment_plan) throw Error('Sync and verify before retrying.');
+        },message=>{failure=message;});
+        if(!ok) throw Error(failure||"Workspace busy. Retry after sync.");
+        if(desk.contains(form)) overview();
+      } catch(e) {form.querySelector('[role=alert]').textContent=e.message;submit.disabled=false;}
+    };
+  }
+  async function click(e) {
+    const action=e.target.closest('[data-pay]')?.dataset.pay;
+    if(!action) return;
+    const [key,n]=action.split(':');
+    if(key==='close') desk.close();
+    if(key==='open') {overview();if(!desk.open)desk.showModal();}
+    if(key==='add') {
+      editing=true;
+      desk.innerHTML=button('open','Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>button('new:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
+    }
+    if(key==='new') editor(records[n]);
+    if(key==='post'||key==='edit') {
+      const {r,i}=rows[n];
+      editor(r,invoices(r).findIndex(v=>v.id===i.id),key==='post');
+    }
+    if(key==='notify') {
+      if(localStorage.getItem('supplierAlerts')==='on') localStorage.removeItem('supplierAlerts');
+      else if(window.Notification && await Notification.requestPermission()==='granted') localStorage.setItem('supplierAlerts','on');
+      else return alert('Desktop notifications unavailable or blocked. In-app reminders remain active.');
+      if(active) refresh(records);
+    }
+  }
+  bar.onclick=desk.onclick=click;
+  desk.onclose=()=>{editing=false;desk.replaceChildren();};
+  let day=today();
+  setInterval(()=>{if(active && day!==today()){day=today();refresh(records);}},60000);
+  window.Payments={refresh,unpaid:r=>invoices(r).some(i=>calculate(r,i).balance>0),
+    clear(){active=false;records=[];rows=[];missing=[];bar.replaceChildren();desk.close();desk.replaceChildren();}};
+})();
+

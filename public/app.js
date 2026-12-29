@@ -938,6 +938,7 @@ function searchHistory(query){
 }
 
 function clearWorkspaceRecords() {
+  window.Payments?.clear();
   const preview = $('documentPreview');
   if (preview.open) preview.close();
   clearDocumentPreview();
@@ -951,6 +952,7 @@ function clearWorkspaceRecords() {
 
 function updateWorkspaceRecords(records) {
   state.records = records;
+  window.Payments?.refresh(records);
   if (state.view === 'setup') return;
   if (state.view === 'workflow' && current()) {
     // Refresh the workflow without discarding files the user is still selecting.
@@ -1268,6 +1270,7 @@ document.body.addEventListener('click', event => {
     const remaining = progress(record).flow.steps.length - progress(record).done;
     if (targetAction === 'complete' && !window.confirm(`Mark this product completed? ${remaining} unchecked steps will stay visible.`)) return;
     if (targetAction === 'archive') {
+      if (window.Payments?.unpaid(record)) return alert('Settle outstanding invoices before archiving this PO.');
       if (Workspace.queued(record.id).length) {
         void Workspace.run(() => { throw new Error('Sync the pending workflow changes and files before removing this workflow.'); });
         return;
