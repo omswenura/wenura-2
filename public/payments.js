@@ -93,15 +93,17 @@
         <span><b>${esc(reason)}</b><small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`;
     });
     for(const r of gaps) entries.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
-    return `<div class="payLine"><strong>Supplier payments</strong>
-      <button type="button" class="primary" data-pay="open">Payment plan &rarr;</button></div>
-      ${Workspace.connected?'':'<p>Offline · Partial records only. Sync before paying.</p>'}
-      ${chart(rows)}
-      ${count?'<details class="payAlerts"><summary>':'<div class="payQuiet">'}
-      <b>${count?count+' reminder'+(count===1?'':'s'):'No active reminders'}</b>
-      ${alerts.some(x=>x.overdue)?'<strong>Overdue</strong>':''}
-      ${missing.length?'<span>'+missing.length+' PO'+(missing.length===1?'':'s')+' without invoices · excluded from totals</span>':''}
-      ${count?'</summary>'+entries.join('')+'</details>':'</div>'}`;
+    const amounts=[...byCurrency(rows)].map(([code,t])=>
+      `<span><b>${esc(code)}</b> Due now <b>${money(t.due)}</b> · Outstanding <b>${money(t.balance)}</b></span>`).join('');
+    return `<details class="payStrip"><summary>
+      <b>Supplier payments</b>
+      ${Workspace.connected?'':'<em>Offline · Partial data</em>'}
+      ${amounts||'<span>No invoices</span>'}
+      ${count?'<b class="payCount">'+count+' reminder'+(count===1?'':'s')+'</b>':''}
+      ${alerts.some(x=>x.overdue)?'<em>Overdue</em>':''}
+      ${missing.length?'<span>'+missing.length+' PO'+(missing.length===1?'':'s')+' without invoices</span>':''}
+      </summary>${chart(rows)}${entries.join('')}</details>
+      <button type="button" class="primary" data-pay="open">Payment plan &rarr;</button>`;
   }
   function refresh(data) {
     records=data;
@@ -112,9 +114,9 @@
       const alerts=rows.filter(x=>x.alert);
       const gaps=missing.filter(r=>stage(r).final);
       const names=[...alerts.map(x=>x.i.number+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
-      const expanded=bar.querySelector?.('.payAlerts')?.open;
+      const expanded=bar.querySelector?.('.payStrip')?.open;
       bar.innerHTML=focusList(alerts,gaps);
-      if(expanded && names.length) bar.querySelector('.payAlerts').open=true;
+      if(expanded) bar.querySelector('.payStrip').open=true;
       if(desk.open && !editing) overview();
       const key=today()+JSON.stringify(names);
       if(names.length && key!==last && localStorage.getItem('supplierAlerts')==='on' && window.Notification?.permission==='granted'){

@@ -40,7 +40,7 @@ test('dashboard splits paid, due and future without counting outstanding twice',
   window.Payments.refresh([{...r,payment_plan:JSON.stringify([invoice])}]);
   assert.match(bar.innerHTML,/10,000.00 invoiced/);
   assert.match(bar.innerHTML,/50% paid/);
-  assert.match(bar.innerHTML,/<details class="payAlerts"><summary>\s*<b>1 reminder</);
+  assert.match(bar.innerHTML,/<details class="payStrip"><summary>[^]*?Due now <b>5,000.00<\/b> · Outstanding <b>5,000.00<\/b>[^]*?1 reminder<\/b>[^]*?<\/summary>/);
   assert.match(bar.innerHTML,/data-pay="invoice:0"/);
   assert.match(bar.innerHTML,/Not yet due<\/span><b>0.00/);
 });
