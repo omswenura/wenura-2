@@ -44,3 +44,16 @@ test('dashboard splits paid, due and future without counting outstanding twice',
   assert.match(bar.innerHTML,/data-pay="invoice:0"/);
   assert.match(bar.innerHTML,/Not yet due<\/span><b>0.00/);
 });
+
+test('invoice numbers follow PO numbers and retain saved references',()=>{
+  const {invoiceNumber,duplicateInvoice}=require('./public/payments');
+  const order={id:'po1',po:'OMS-2026-0001'};
+  assert.equal(invoiceNumber(order),order.po);
+  assert.equal(invoiceNumber(order,{number:'OLD-1'}),'OLD-1');
+  const item={id:'a',supplier:'Factory',product:'Model A',number:order.po};
+  const rows=[{r:order,i:item}];
+  assert.equal(duplicateInvoice(rows,order,item),false);
+  assert.equal(duplicateInvoice(rows,order,{...item,id:'b',product:' model  a '}),true);
+  assert.equal(duplicateInvoice(rows,order,{...item,id:'b',product:'Model B'}),false);
+  assert.equal(duplicateInvoice(rows,{id:'po2',po:'OTHER'},item),true);
+});

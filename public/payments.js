@@ -54,7 +54,18 @@
   function totals(rows) {
     return [...byCurrency(rows)].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
   }
-  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency};return;}
+  function invoiceNumber(record, existing) {
+    return existing?.number || record.po || '';
+  }
+  function duplicateInvoice(rows, record, invoice) {
+    const key=value=>value.trim().replace(/\s+/g,' ').toLowerCase();
+    return rows.some(({r,i})=>{
+      if(r.id===record.id && i.id===invoice.id) return false;
+      if(key(i.supplier)!==key(invoice.supplier) || key(i.number)!==key(invoice.number)) return false;
+      return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
+    });
+  }
+  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -171,14 +182,15 @@
   function editor(r,index=-1,post=false) {
     editing=true;
     const list=invoices(r);
-    const i=list[index]||{id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
+    const number=invoiceNumber(r,list[index]);
+    const i=list[index]||{number,id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
     const deposit=i.parts.find(p=>p.kind==='Deposit');
     desk.innerHTML=`${button('open','Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2>
       <p>${title(r)} · ${esc(i.supplier)} · ${esc(i.number)}</p>
       <form>${post?`<p>${esc(i.currency)} · Remaining ${money(calculate(r,i).balance)}. Payments cover scheduled instalments first, earliest date first.</p>
       ${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
       ${field('ref','Payment reference')}`:`
-      <div class="payGrid">${field('supplier','Supplier',i.supplier)}${field('number','Invoice number',i.number)}
+      <div class="payGrid">${field('supplier','Supplier',i.supplier)}${field('number',index<0?'Invoice number (from PO)':'Invoice number',number,'text','readonly')}
       ${field('product','Product / model',i.product)}
       ${field('currency','Currency',i.currency,'text','required pattern="USD|LKR|AED|CNY" title="USD, LKR, AED or CNY" '+(i.receipts.length?'readonly':''))}
       ${amount('total','Invoice total',i.total)}
@@ -213,9 +225,10 @@
           if(!get('ref')||i.receipts.some(p=>p.ref===get('ref'))) throw Error('Enter a unique payment reference for this invoice.');
           next.receipts.push({amount:cents(get('paid')),date:get('date'),ref:get('ref')});
         } else {
-          for(const k of ['supplier','number','product','currency','expected','finished','credit']) next[k]=get(k);
+          for(const k of ['supplier','product','currency','expected','finished','credit']) next[k]=get(k);
+          next.number=number;
           if(!next.supplier||!next.number||!next.product) throw Error('Supplier, invoice number and product are required.');
-          if(rows.some(x=>(x.r.id!==r.id||x.i.id!==i.id)&&x.i.supplier.toLowerCase()===next.supplier.toLowerCase()&&x.i.number.toLowerCase()===next.number.toLowerCase())) throw Error('Invoice already recorded for this supplier.');
+          if(duplicateInvoice(rows,r,next)) throw Error('Invoice already recorded for this supplier. For another product on this PO, enter its distinct model.');
 
           next.link=fd.has('link');
           next.total=cents(get('total'));
@@ -227,7 +240,7 @@
           fd.getAll('partial').forEach((v,j)=>next.parts.push({kind:'Production',amount:cents(v),date:fd.getAll('when')[j]}));
         }
         const result=calculate(r,next);
-        if(!confirm(`Save ${next.supplier} / ${next.number}? Remaining ${next.currency} ${money(result.balance)}`)) return;
+        if(!confirm(`Save ${next.supplier} / ${next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
         const updated=list.slice();
         updated[index<0?list.length:index]=next;
         const payment_plan=JSON.stringify(updated);
