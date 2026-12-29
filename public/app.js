@@ -433,15 +433,11 @@ function highlightNavigation(key) {
 
 function dashboard(){
   highlightNavigation('dashboard');
-  const featured = ['charger', 'tws'];
-  const flows = Object.entries(Workflow.templates).filter(([id]) => !featured.includes(id));
+  const flows = Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
   const remaining = incomplete.reduce((total, order) => total + order.count, 0);
   const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇' };
   $('screen').innerHTML=`<div class="overview-dashboard">
-  <div class="featured-workflows" role="group" aria-label="Featured order workflows">
-    ${featured.map(id => `<button type="button" class="primary" data-template="${id}">${id === 'charger' ? 'Charger' : 'TWS / OWS'} workflow <span aria-hidden="true">→</span></button>`).join('')}
-  </div>
   <section class="overview-hero" aria-labelledby="overview-title">
     <div class="overview-hero-copy">
       <img class="overview-oms" src="oms.png" width="812" height="375" alt="OMS — Connect with confidence">
@@ -469,7 +465,7 @@ function dashboard(){
   </select>` : '<p>No workflows with unchecked tasks.</p>'}</section>
   <section class="panel history-search overview-search"><h2>Search products and documents</h2><label for="historyQuery">Product, model, detail or document</label><input id="historyQuery" type="search" placeholder="Try part of a model, supplier or filename in any order" autocomplete="off"><div id="historyResults" aria-live="polite"></div>${state.records.length?`<label for="historyRecord">Open a purchase order</label><select id="historyRecord"><option value="">Choose a record…</option>${state.records.map(record=>`<option value="${esc(record.id)}">${esc(record.name||'Unnamed product')} · ${esc(record.po||'PO not assigned')}</option>`).join('')}</select>`:''}</section>
   </div>
-  <section class="overview-workflows" aria-labelledby="overview-workflow-title"><h2 id="overview-workflow-title">Other order workflows</h2><div class="overview-workflow-grid">${flows.map(([id,flow])=>`<button type="button" class="overview-workflow-card" data-setup="${esc(id)}"><span class="overview-workflow-icon" aria-hidden="true">${workflowIcons[id] || '◇'}</span><span><strong>${esc(flow.title)}</strong><small>${flow.steps.length} steps</small></span><span class="overview-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>
+  <section class="overview-workflows" aria-labelledby="overview-workflow-title"><h2 id="overview-workflow-title">New order workflows</h2><div class="overview-workflow-grid">${flows.map(([id,flow])=>`<button type="button" class="overview-workflow-card" data-setup="${esc(id)}"><span class="overview-workflow-icon" aria-hidden="true">${workflowIcons[id] || '◇'}</span><span><strong>${esc(flow.title)}</strong><small>${flow.steps.length} steps</small></span><span class="overview-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>
   <aside class="overview-reference-card"><div><h2>Nansha warehouse</h2><p>Stock IN, OUT and current balances</p></div><button type="button" class="secondary" data-view="stock">Open Nansha stock</button></aside>
   <aside class="overview-reference-card"><div><h2>Master reference</h2><p>Packaging, stickers, payment and cargo controls</p></div><button type="button" class="secondary" data-view="references">View references →</button></aside>
   </div>`;
