@@ -157,9 +157,24 @@ async function showNansha(message=''){
   #wh [role=alert]{color:#ae0026;margin:12px 0}
   #wh .wide{grid-column:1/-1}
   #wh .send{padding:7px 10px;color:#b90029;white-space:nowrap}
-  </style><div class="bar" id="whTabs"></div><div id="whBody" class="box">Loading inventory…</div></section>`;
+  </style><button type="button" id="whBack">← Back</button><div class="bar" id="whTabs"></div><div id="whBody" class="box">Loading inventory…</div></section>`;
   const root=$('wh'),body=$('whBody'),tabs=$('whTabs');
   const refresh=document.createElement('button');
+  const trail=[];
+  let selectedTab, selectedSource;
+  $('whBack').onclick=()=>{
+    if (!root.isConnected || refresh.disabled) return;
+    if (body.dataset.changed && !confirm('Discard the unsaved warehouse entry and go back?')) return;
+    const last=trail.pop();
+    if (!last) return goBack();
+    view(last.tab,last.source,true);
+    if ($('whFind')) {
+      $('whFind').value=last.query;
+      $('whFilter').value=last.filter;
+      $('whFind').oninput();
+    }
+    window.scrollTo({top:last.top,behavior:'instant'});
+  };
   refresh.textContent='Refresh'; refresh.onclick=()=>showNansha();tabs.append(refresh);
   let rows,lots,records;
   try {const [history,packing]=await Promise.all([Workspace.stockHistory(),Workspace.stockPacking()]);rows=history;({lots,records}=warehouseLots(rows,packing));}
@@ -175,8 +190,14 @@ async function showNansha(message=''){
   const search=l=>[l.sku,l.description,l.supplier,l.mark,l.ref,l.party,l.method,l.original,...(l.picked||[]),...cartonRange(l.mark),l.packing,...(l.exits||[]).map(e=>e.mark)].join(' ').toUpperCase();
   const names=['Current stock','Stock IN','Stock OUT','History'];
   let busy=false;
-  function view(i,source){
+  function view(i,source,returning=false){
     if(busy)return;
+    delete body.dataset.changed;
+    if(!returning && selectedTab!==undefined && i!==selectedTab){
+      trail.push({tab:selectedTab,source:selectedSource,top:window.scrollY,query:$('whFind')?.value,filter:$('whFilter')?.value});
+    }
+    selectedTab=i;
+    selectedSource=source;
     tabs.innerHTML=names.map((n,j)=>`<button aria-pressed="${i===j}">${n}</button>`).join('');
     [...tabs.children].forEach((b,j)=>b.onclick=()=>view(j));
     tabs.append(refresh);
@@ -203,6 +224,7 @@ async function showNansha(message=''){
     $('whFind').oninput=draw;$('whFilter').onchange=draw;draw();
   }
   function entry(out,source){
+    body.oninput=event=>{if(event.target.closest('form')) body.dataset.changed='true';};
     const choice=(label,name,options)=>'<label>'+label+'<select required name="'+name+'"><option value="">Choose…</option>'+options.map(o=>'<option>'+esc(o)+'</option>').join('')+'</select></label>';
     const field=(label,name,attrs='')=>'<label>'+label+'<input required name="'+name+'" '+attrs+'></label>';
     const whole='type="number" min="1" step="1" max="999999999"';
@@ -346,3 +368,4 @@ async function showNansha(message=''){
   view(0);
   if(message){const note=document.createElement('p');note.textContent=message;note.setAttribute('role','status');root.prepend(note);}
 }
+

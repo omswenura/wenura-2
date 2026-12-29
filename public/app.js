@@ -477,7 +477,7 @@ function setup(templateId,record=null){
   const flow=record?.workflow || template(templateId);
   const savedPackaging = record?.packagingDetails || '';
   const isCustomPackaging = Boolean(savedPackaging && !packagingStyles.includes(savedPackaging));
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter a product or series name. A PO number is assigned only when you save.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-action="back">← Back</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter a product or series name. A PO number is assigned only when you save.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
   <form class="form-panel" id="setupForm"><div class="form-grid">
   <label>Workflow<select name="template" ${record?'disabled':''}>${Object.entries(Workflow.templates).map(([id,item])=>`<option value="${id}" ${(record?.template||templateId)===id?'selected':''}>${item.title} · ${item.steps.length} steps</option>`).join('')}</select>${record?`<input type="hidden" name="template" value="${esc(record.template)}">`:''}</label>
   <label id="seriesModeLabel">Order type<select id="seriesMode"><option value="single">Single product</option><option value="series" ${record?.series_items?.length ? 'selected' : ''}>Product series</option></select></label>
@@ -511,8 +511,9 @@ function setup(templateId,record=null){
     <div id="seriesItems"></div><button type="button" class="secondary" id="addSeriesItem">Add item</button>
     <output id="seriesStickerEstimate" class="sticker-estimate" hidden></output>
   </fieldset>
-  </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-view="dashboard">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
+  </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-action="back">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
+  form.addEventListener('input', () => { form.dataset.changed = 'true'; });
   form.querySelector('#setupSpecifications').addEventListener('change', ({ target }) => {
     if (batteryCapacityFields.has(target.name)) target.value = formatBatteryCapacity(target.value);
   });
@@ -618,6 +619,8 @@ function setup(templateId,record=null){
         ? { action: 'edit', po_id: record.id, expected_revision: record.revision, fields }
         : { action: 'create', category: values.template, fields });
       if (!saved) throw new Error('The purchase order could not be opened. Use Sync now to reload the workspace.');
+      const previous = previousScreens.at(-1);
+      if (previous?.view === 'workflow' && previous.id === saved.id) previousScreens.pop();
       await openOrder(saved);
     }, message => {
       feedback.textContent = message;
@@ -656,7 +659,7 @@ function workflow(record){
   highlightNavigation(record.template);
   state.view = 'workflow';
   const item=progress(record), flow=item.flow;
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">PURCHASE ORDER WORKFLOW</span><h1>${esc(flow.title)}</h1><p>${esc(record.name||'New product record')} · ${esc(record.po||'PO not assigned')} · ${flow.steps.length} approved steps</p></div><button class="primary" data-action="edit">Edit details</button></section>
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-action="back">← Back</button><div><span class="eyebrow">PURCHASE ORDER WORKFLOW</span><h1>${esc(flow.title)}</h1><p>${esc(record.name||'New product record')} · ${esc(record.po||'PO not assigned')} · ${flow.steps.length} approved steps</p></div><button class="primary" data-action="edit">Edit details</button></section>
   <section class="progress-summary"><strong>${item.done} / ${flow.steps.length}</strong><div><span style="width:${item.done/flow.steps.length*100}%"></span></div><small>${record.completed?`Product marked completed${record.completedAt?` on ${esc(new Date(record.completedAt).toLocaleDateString())}`:''}. ${flow.steps.length-item.done} task(s) remain unchecked.`:(item.next?`Next action: ${esc(item.next.label)}`:'All steps marked as complete. Confirm the product is finished below.')}</small></section>
   <div class="workflow-task-filter" role="group" aria-label="Workflow task view">
     <button type="button" class="secondary" id="workflowRemaining" data-workflow-filter="remaining" aria-controls="workflowTasks">Remaining tasks</button>
@@ -669,7 +672,7 @@ function workflow(record){
 }
 function references(){
   highlightNavigation('references');
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-view="dashboard">← Overview</button><div><span class="eyebrow">MASTER REFERENCE</span><h1>Operating controls</h1><p>Universal controls support each product workflow; they do not replace approved step numbers.</p></div></section>
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-action="back">← Back</button><div><span class="eyebrow">MASTER REFERENCE</span><h1>Operating controls</h1><p>Universal controls support each product workflow; they do not replace approved step numbers.</p></div></section>
   <div class="reference-grid"><section class="panel"><div class="panel-head"><h2>Universal purchasing & packaging</h2><span class="pill">${Workflow.universal.length} REFERENCES</span></div><div class="reference-list">${Workflow.universal.map(([code,label])=>`<div><b>${code}</b><span>${label}</span></div>`).join('')}</div></section><section class="panel"><div class="panel-head"><h2>Packaging standards</h2><span class="pill">CONFIRMED</span></div><ul class="tight"><li>Supplier-designed or own-brand packaging is selected per product.</li><li>Weights: 350g, 375g, 400g, 450g, 700g, 725g, 750g.</li><li>Glossy, matte, Vietnam or silver paper; UV/embossing where applicable.</li><li>Pantone preferred; CMYK otherwise. Plastic hooks: OMS red, EXPERT blue.</li><li>Compare quotations against like-for-like references before approval.</li></ul></section><section class="panel wide"><div class="panel-head"><h2>Packaging dimensions</h2><span class="pill">MM · ORDER UNCONFIRMED</span></div><table><thead><tr><th>Category</th><th>Dimensions</th><th>Remark</th></tr></thead><tbody>${Workflow.packaging.map(row=>`<tr><td>${row[0]}</td><td>${row[1]} mm</td><td>${row[2]}</td></tr>`).join('')}</tbody></table><p class="table-note">Dimension order has not been confirmed. The duplicate Charger row is retained from the original chart.</p></section><section class="panel wide"><div class="panel-head"><h2>Payment, shipping & cargo controls</h2><span class="pill">UNIVERSAL</span></div><ol class="tight"><li>Confirm production and packing; settle outstanding balance unless an explicitly agreed early-dispatch exception applies.</li><li>Obtain the original packing list, request Boss’s shipping mark, verify its application, and obtain the updated packing list.</li><li>Use the Boss-confirmed cargo address, verify delivery to the correct facility, and collect the cargo slip as receipt evidence.</li></ol></section></div><section class="panel catalogue"><div class="panel-head"><h2>Product portfolio</h2><span class="pill">${Workflow.catalogue.length} CATEGORIES</span></div>${Workflow.catalogue.map(name=>`<span>${name}${({'Phone chargers':' · 37 steps','Phone cables':' · 23 steps','TWS / OWS':' · 37 steps'}[name]||' · workflow pending')}</span>`).join('')}</section>`;
 }
 function render(){setHeader();if(state.view==='stock') return showNansha();state.view==='references'?references():dashboard();}
@@ -933,7 +936,45 @@ function searchHistory(query){
   output.innerHTML=`${documents?.html || ''}<p>${approximate ? 'Closest matching products.' : `${matches.length} matching record${matches.length===1?'':'s'} found.`}</p><div class="history-table"><table><thead><tr><th scope="col">Detail</th>${matches.map(record=>`<th scope="col">${esc(record.name||'Unnamed product')}<br><button class="link-button" data-open="${esc(record.id)}">Open record</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+// Keep navigation local to the signed-in workspace. Never leave the app on Back.
+const previousScreens = [];
+function rememberScreen() {
+  previousScreens.push({
+    view: state.view, id: state.active, filter: state.workflowFilter,
+    query: $('historyQuery')?.value, top: window.scrollY,
+    category: $('setupForm')?.elements.template.value,
+    revision: current()?.revision,
+    formNodes: state.view === 'setup' ? [...$('screen').childNodes] : null
+  });
+  if (previousScreens.length > 24) previousScreens.shift();
+}
+async function goBack() {
+  const dirty = $('setupForm')?.dataset.changed || $('packagingCostForm')?.dataset.dirty ||
+    [...document.querySelectorAll('.document-panel input[type=file]')].some(input => input.files.length);
+  if (dirty && !window.confirm('Leave this page and discard unsaved changes or unqueued files?')) return;
+  let page;
+  do { page = previousScreens.pop(); }
+  while (page?.id && !state.records.some(r => r.id === page.id));
+  state.view = page?.view || 'dashboard';
+  state.active = page?.id || null;
+  state.workflowFilter = page?.filter || 'all';
+  setHeader();
+  if (state.view === 'setup' && page.revision === current()?.revision) {
+    $('screen').replaceChildren(...page.formNodes);
+    highlightNavigation(page.category);
+  } else if (state.view === 'setup') setup(page.category, current());
+  else if (state.view === 'workflow') workflow(current());
+  else await render();
+  if (page?.query && $('historyQuery')) {
+    $('historyQuery').value = page.query;
+    searchHistory(page.query);
+  }
+  $('screen').focus({preventScroll:true});
+  window.scrollTo({top:page?.top || 0,behavior:'instant'});
+}
+
 function clearWorkspaceRecords() {
+  previousScreens.length = 0;
   window.Payments?.clear();
   const preview = $('documentPreview');
   if (preview.open) preview.close();
@@ -988,6 +1029,7 @@ async function openOrder(record, filter = 'all') {
 }
 
 async function openOrderDetails(record) {
+  rememberScreen();
   state.active = record.id;
   setHeader();
   setup(record.template, record);
@@ -1239,23 +1281,35 @@ document.body.addEventListener('click', event => {
   if (!trigger || Workspace.busy) return;
   const { action, view, template: category, setup: newCategory, open } = trigger.dataset;
   const record = current();
-  if (trigger.dataset.documentView) {
+  if (action === 'back') {
+    void goBack();
+  } else if (trigger.dataset.documentView) {
     const source = state.records.find(item => item.id === trigger.dataset.documentOrder);
     void Workspace.run(() => viewDocument(source, trigger.dataset.documentView));
   } else if (record && trigger.dataset.workflowFilter) {
     state.workflowFilter = trigger.dataset.workflowFilter;
     renderWorkflowTasks(record);
   } else if (view) {
+    if (view === 'dashboard') previousScreens.length = 0;
+    else if (state.view !== view) rememberScreen();
     state.active = null;
     state.view = view;
     render();
+    window.scrollTo({top:0,behavior:'instant'});
   } else if (open) {
     const selected = state.records.find(item => item.id === open);
     if (selected) void Workspace.run(() => openOrderDetails(selected));
   } else if (record && action === 'open-workflow') {
+    rememberScreen();
     void Workspace.run(() => openOrder(record));
   } else if (category || newCategory || action === 'setup' || action === 'new' || action === 'edit') {
-    if (Workspace.connected) setup(category || newCategory || (action === 'edit' ? record.template : 'charger'), action === 'edit' ? record : null);
+    if (Workspace.connected) {
+      rememberScreen();
+      if (action !== 'edit') state.active = null;
+      setHeader();
+      setup(category || newCategory || (action === 'edit' ? record.template : 'charger'), action === 'edit' ? record : null);
+      window.scrollTo({top:0,behavior:'instant'});
+    }
     else void Workspace.run(() => { throw new Error('Connect to the internet to create or edit purchase order details.'); });
   } else if (record && action === 'upload-documents') {
     void Workspace.run(() => queueDocuments(record));
@@ -1281,6 +1335,7 @@ document.body.addEventListener('click', event => {
       await Workspace.command({ action: targetAction, po_id: record.id, expected_revision: record.revision,
         ...(targetAction === 'complete' ? { confirmed: true } : {}) });
       if (targetAction === 'archive') {
+        previousScreens.length = 0;
         state.active = null;
         state.view = 'dashboard';
         render();
@@ -1305,7 +1360,10 @@ document.body.addEventListener('change', event => {
   const field = event.target;
   if (field.id === 'remainingOrder') {
     const selected = state.records.find(record => record.id === field.value);
-    if (selected) void Workspace.run(() => openOrder(selected, 'remaining'));
+    if (selected) {
+      rememberScreen();
+      void Workspace.run(() => openOrder(selected, 'remaining'));
+    }
     return;
   }
   if (field.id === 'historyRecord') {

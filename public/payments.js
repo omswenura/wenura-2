@@ -187,7 +187,7 @@
   const field=(name,label,value='',type='text',extra='required')=>
     `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" maxlength="120" ${extra}></label>`;
   const amount=(name,label,n,extra='required')=>field(name,label,n==null?'':(n/100).toFixed(2),'number','min="0.01" step="0.01" '+extra);
-  function editor(r,index=-1,post=false) {
+  function editor(r,index=-1,post=false,back='open') {
     editing=true;
     const list=invoices(r);
     const number=invoiceNumber(r,list[index]);
@@ -195,7 +195,7 @@
     const deposit=i.parts.find(p=>p.kind==='Deposit');
     desk.innerHTML=`<div class="invoiceEditor">
       <div class="invoiceHead">
-        <div>${button('open','← Payment plan')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
+        <div>${button(back,'← Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
         <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(number)}</output></div>
       </div>
       <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
@@ -298,6 +298,8 @@
     const action=e.target.closest('[data-pay]')?.dataset.pay;
     if(!action) return;
     const [key,n]=action.split(':');
+    if (['add','open','close'].includes(key) && desk.querySelector('.invoiceEditor form[data-changed]') &&
+        !confirm('Discard unsaved invoice or payment changes and go back?')) return;
     if(key==='invoice') {
       overview();
       desk.showModal();
@@ -310,9 +312,10 @@
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
     if(key==='add') {
       editing=true;
-      desk.innerHTML=button('open','Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>button('new:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
+      desk.innerHTML=button('open','← Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>button('selected:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
     }
-    if(key==='new') editor(records[n]);
+    if(key==='selected') editor(records[n],-1,false,'add');
+    if(key==='new') editor(records[n],-1,false,e.currentTarget===bar?'close':'open');
     if(key==='post'||key==='edit') {
       const {r,i}=rows[n];
       editor(r,invoices(r).findIndex(v=>v.id===i.id),key==='post');
@@ -324,6 +327,10 @@
       if(active) refresh(records);
     }
   }
+  desk.oninput=event=>{
+    const form=event.target.closest('.invoiceEditor form');
+    if(form) form.dataset.changed='true';
+  };
   bar.onclick=desk.onclick=click;
   desk.onclose=()=>{editing=false;desk.replaceChildren();};
   let day=today();
