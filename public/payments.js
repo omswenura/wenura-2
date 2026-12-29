@@ -190,7 +190,7 @@
       <form>${post?`<p>${esc(i.currency)} · Remaining ${money(calculate(r,i).balance)}. Payments cover scheduled instalments first, earliest date first.</p>
       ${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
       ${field('ref','Payment reference')}`:`
-      <div class="payGrid">${field('supplier','Supplier',i.supplier)}${field('number',index<0?'Invoice number (from PO)':'Invoice number',number,'text','readonly')}
+      <div class="payGrid">${field('supplier','Supplier',i.supplier)}<label>Invoice number (automatic)<output style="display:block;padding:6px 8px;background:#e5f7f4;color:#115653;border-radius:6px;font-weight:700">${esc(number)}</output></label>
       ${field('product','Product / model',i.product)}
       ${field('currency','Currency',i.currency,'text','required pattern="USD|LKR|AED|CNY" title="USD, LKR, AED or CNY" '+(i.receipts.length?'readonly':''))}
       ${amount('total','Invoice total',i.total)}
