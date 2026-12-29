@@ -97,9 +97,11 @@
       <button type="button" class="primary" data-pay="open">Payment plan &rarr;</button></div>
       ${Workspace.connected?'':'<p>Offline · Partial records only. Sync before paying.</p>'}
       ${chart(rows)}
-      <div class="payLine payNote"><b>${count?count+' reminder'+(count===1?'':'s'):'No active reminders'}</b>
-      <span>${missing.length?missing.length+' PO'+(missing.length===1?'':'s')+' without invoices · excluded from totals':'All POs covered'}</span></div>
-      ${entries.slice(0,3).join('')}${count>3?`<details><summary>Show ${count-3} more</summary>${entries.slice(3).join('')}</details>`:''}`;
+      ${count?'<details class="payAlerts"><summary>':'<div class="payQuiet">'}
+      <b>${count?count+' reminder'+(count===1?'':'s'):'No active reminders'}</b>
+      ${alerts.some(x=>x.overdue)?'<strong>Overdue</strong>':''}
+      ${missing.length?'<span>'+missing.length+' PO'+(missing.length===1?'':'s')+' without invoices · excluded from totals</span>':''}
+      ${count?'</summary>'+entries.join('')+'</details>':'</div>'}`;
   }
   function refresh(data) {
     records=data;
@@ -110,7 +112,9 @@
       const alerts=rows.filter(x=>x.alert);
       const gaps=missing.filter(r=>stage(r).final);
       const names=[...alerts.map(x=>x.i.number+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
+      const expanded=bar.querySelector?.('.payAlerts')?.open;
       bar.innerHTML=focusList(alerts,gaps);
+      if(expanded && names.length) bar.querySelector('.payAlerts').open=true;
       if(desk.open && !editing) overview();
       const key=today()+JSON.stringify(names);
       if(names.length && key!==last && localStorage.getItem('supplierAlerts')==='on' && window.Notification?.permission==='granted'){

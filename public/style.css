@@ -48,3 +48,26 @@
 #paymentDesk article:focus {outline:3px solid #098578}
 @container(max-width:640px){.payFigures{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container(max-width:470px){#paymentBar .payRow{grid-template-columns:1fr auto;gap:6px}.payRow .payTag{grid-column:1/-1;justify-self:start}.payRow span{min-width:0;overflow-wrap:anywhere}}
+
+/* Compact dashboard summary. Keep the full payment plan unchanged. */
+#paymentBar {padding:10px 15px;margin:8px 0;border-radius:13px}
+#paymentBar strong {font-size:16px}
+#paymentBar .primary {padding:6px 12px;min-height:32px;height:auto;font-size:12px}
+#paymentBar .payChart {margin:4px 0 6px;font-size:12px}
+#paymentBar .payTrack {height:6px;margin:5px 0 7px}
+#paymentBar .payFigures {gap:6px}
+#paymentBar .payFigures>div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;padding:6px 8px;border-radius:7px}
+#paymentBar .payFigures span {font-size:12px}
+#paymentBar .payFigures b {font-size:15px;margin:0}
+#paymentBar .payAlerts summary,#paymentBar .payQuiet {margin:0;padding:4px 0 1px;font-size:12px;color:#465c70}
+#paymentBar .payAlerts summary {color:#994605}
+#paymentBar .payAlerts summary:hover b {text-decoration:underline}
+#paymentBar .payAlerts summary::after {content:'Show details';float:right;color:#255375}
+#paymentBar .payAlerts[open] summary::after {content:'Hide details'}
+#paymentBar .payAlerts strong {color:#a02631;font-size:12px;margin-left:8px}
+#paymentBar :is(summary,.payQuiet) span {margin-left:10px;color:#52697c}
+@container(max-width:480px){
+  #paymentBar .payAlerts summary::after {content:none}
+  #paymentBar :is(summary,.payQuiet) span {display:block;margin:3px 0}
+  #paymentBar .payFigures>div {flex-direction:column;align-items:flex-start}
+}
