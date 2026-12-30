@@ -40,9 +40,15 @@ function progress(record) {
   return { flow, remaining, done: flow.steps.length - remaining.length, next: remaining[0] };
 }
 
+// Allow model codes with separators and short variant suffixes such as X45 PRO.
+function validModelCode(value) {
+  return /^(?:[a-z]{1,5} +)?[a-z]*[._/-]*[0-9][a-z0-9._+()/-]*(?: +(?:pro|max|plus|mini|lite|ultra|se|gen *[0-9]+|[0-9]+))*$/i.test(value.trim());
+}
+const modelHint = 'Enter only the model number, such as AC10 or X45 PRO.';
+
 function seriesItemRow(item = {}, itemId = crypto.randomUUID()) {
   return `<fieldset class="series-item" data-item-id="${esc(itemId)}"><legend>Series item</legend><div class="spec-grid">
-    <label>Model name / number<input data-item-field="model" maxlength="120" required value="${esc(item.model)}"></label>
+    <label>Model number<input data-item-field="model" autocomplete="off" spellcheck="false" placeholder="e.g. AC10" maxlength="120" required value="${esc(item.model)}"></label>
     <label>SKU / product code<input data-item-field="sku" maxlength="80" value="${esc(item.sku)}"></label>
     <label>Colour / finish<input data-item-field="colour" maxlength="80" value="${esc(item.colour)}"></label>
     <label>Item quantity<input type="number" data-item-field="quantity" min="1" step="1" value="${esc(item.quantity)}"></label>
@@ -92,9 +98,10 @@ function bindSeriesForm(form, category, record) {
     modeLabel.hidden = !allowed;
     section.hidden = !isSeries;
     section.disabled = !isSeries;
-    form.elements.name.required = !record || isSeries;
-    nameLabel.textContent = isSeries ? 'Series name (required)' : record ? 'Product / model' : 'Product / model (required)';
-    form.elements.name.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. 65W USB-C charger';
+    form.elements.poModelCode.required = true;
+    form.elements.poModelCode.setCustomValidity('');
+    nameLabel.textContent = isSeries ? 'Series name (required)' : 'Model number (required)';
+    form.elements.poModelCode.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. AC10';
   }
   function add(item, id) {
     list.insertAdjacentHTML('beforeend', seriesItemRow(item, id));
@@ -477,11 +484,11 @@ function setup(templateId,record=null){
   const flow=record?.workflow || template(templateId);
   const savedPackaging = record?.packagingDetails || '';
   const isCustomPackaging = Boolean(savedPackaging && !packagingStyles.includes(savedPackaging));
-  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-action="back">← Back</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter a product or series name. A PO number is assigned only when you save.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
+  $('screen').innerHTML=`<section class="detail-head"><button class="back" data-action="back">← Back</button><div><span class="eyebrow">${record?'PURCHASE ORDER DETAILS':'SET UP WORKFLOW'}</span><h1 id="setupTitle">${esc(record?.po || flow.title)}</h1><p>${record ? esc(flow.title) : 'Enter a model number or series name. A PO number is assigned only when you save.'}</p></div>${record ? '<button type="button" class="secondary" data-action="open-workflow">Open workflow</button>' : ''}</section>
   <form class="form-panel" id="setupForm"><div class="form-grid">
   <label>Workflow<select name="template" ${record?'disabled':''}>${Object.entries(Workflow.templates).map(([id,item])=>`<option value="${id}" ${(record?.template||templateId)===id?'selected':''}>${item.title} · ${item.steps.length} steps</option>`).join('')}</select>${record?`<input type="hidden" name="template" value="${esc(record.template)}">`:''}</label>
   <label id="seriesModeLabel">Order type<select id="seriesMode"><option value="single">Single product</option><option value="series" ${record?.series_items?.length ? 'selected' : ''}>Product series</option></select></label>
-  <label><span id="orderNameLabel">Product / model</span><input name="name" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. 65W USB-C charger"></label>
+  <label><span id="orderNameLabel">Model number (required)</span><input name="poModelCode" autocomplete="off" spellcheck="false" autocorrect="off" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. AC10"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':''}</small></label>
@@ -513,6 +520,9 @@ function setup(templateId,record=null){
   </fieldset>
   </div><div class="form-actions">${record?'<button type="button" class="delete-record" data-action="delete-record">Archive this record</button>':''}<button type="button" class="secondary" data-action="back">Cancel</button><button class="primary">Save and open workflow</button></div></form>`;
   const form=$('setupForm');
+  form.addEventListener('input', ({target}) => {
+    if (target.matches('[name=poModelCode], [data-item-field=model]')) target.setCustomValidity('');
+  });
   form.addEventListener('input', () => { form.dataset.changed = 'true'; });
   form.querySelector('#setupSpecifications').addEventListener('change', ({ target }) => {
     if (batteryCapacityFields.has(target.name)) target.value = formatBatteryCapacity(target.value);
@@ -581,19 +591,20 @@ function setup(templateId,record=null){
   });
   bindBudField();
   if (!record) {
-    const name = form.elements.name;
+    const name = form.elements.poModelCode;
     const preview = form.querySelector('#poPreview');
     const help = form.querySelector('#poHelp');
     let requestedCategory = null;
     let request = 0;
     async function refreshNumber() {
-      const category = name.value.trim() ? form.elements.template.value : '';
+      const isSeries = !form.querySelector('#seriesSetup').disabled;
+      const category = name.value.trim() && (isSeries || validModelCode(name.value)) ? form.elements.template.value : '';
       if (category === requestedCategory) return;
       requestedCategory = category;
       const token = ++request;
       preview.value = '';
       preview.placeholder = category ? 'Checking next number…' : 'Auto-generated';
-      help.textContent = category ? '' : 'Enter a product, model or series name to see the next PO number.';
+      help.textContent = category ? '' : 'Enter a model number or series name to see the next PO number.';
       if (!category) return;
       try {
         const number = await Workspace.previewPoNumber(category);
@@ -607,7 +618,7 @@ function setup(templateId,record=null){
         help.textContent = 'Preview unavailable. The number will be assigned when you save online.';
       }
     }
-    name.addEventListener('input', () => name.setCustomValidity(''));
+    $('seriesMode').addEventListener('change', refreshNumber);
     name.addEventListener('input', refreshNumber);
     name.addEventListener('change', refreshNumber);
     form.elements.template.addEventListener('change', refreshNumber);
@@ -616,11 +627,19 @@ function setup(templateId,record=null){
   form.onsubmit = event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
-    if (!record) {
-      values.name = (values.name || '').trim();
-      if (!values.name) {
-        form.elements.name.setCustomValidity('Enter a product, model or series name before saving.');
-        form.elements.name.reportValidity();
+    const model = form.elements.poModelCode;
+    values.name = model.value.trim();
+    delete values.poModelCode;
+    const isSeries = !form.querySelector('#seriesSetup').disabled;
+    const unchanged = record && !record.series_items?.length && model.value === record.name;
+    if (unchanged && !isSeries) values.name = record.name;
+    const inputs = isSeries ? [...form.querySelectorAll('[data-item-field=model]')] : [model];
+    for (const input of inputs) {
+      const legacy = isSeries ? record?.series_items?.some((item, index) =>
+        WenuraSeries.itemId(item, record.series_revision, index) === input.closest('[data-item-id]').dataset.itemId && item.model === input.value) : unchanged;
+      if (!legacy && !validModelCode(input.value)) {
+        input.setCustomValidity(modelHint);
+        input.reportValidity();
         return;
       }
     }
