@@ -631,7 +631,11 @@ function setup(templateId,record=null){
   <label>Currency<select name="currency">${['USD','LKR','AED','CNY','Other'].map(item=>`<option ${(record?.currency||'USD')===item?'selected':''}>${item}</option>`).join('')}</select></label>
   <label>Minimum order quantity (MOQ)<input name="moq" type="number" min="1" value="${esc(record?.moq||'')}" placeholder="Supplier MOQ"></label>
   <label>Manufacturing country<input name="manufacturingCountry" value="${esc(record?.manufacturingCountry||'')}" maxlength="80" placeholder="e.g. China"></label>
-  <label>Destination<select name="destination">${['Sri Lanka','UAE','Other'].map(item=>`<option ${(record?.destination||'Sri Lanka')===item?'selected':''}>${item}</option>`).join('')}</select></label>
+  <label>Destination<select name="destination">
+    <option>Sri Lanka</option>
+    <option ${record?.destination === 'UAE' ? 'selected' : ''}>UAE</option>
+    <option value="Other" ${record?.destination === 'Other' ? 'selected' : ''}>Both</option>
+  </select></label>
   <label>Order quantity<input name="quantity" type="number" min="1" value="${esc(record?.quantity||'')}" placeholder="Confirmed units"><output id="orderStickerEstimate" class="sticker-estimate" hidden></output></label>
   <div><label>Packaging details<select name="packagingDetails">
     <option value="">Select packing style…</option>
