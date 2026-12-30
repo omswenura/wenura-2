@@ -144,3 +144,17 @@ test('series quantity mismatch shows the model subtotal without creating an invo
   assert.match(orderCheck(order),/PO 2,000 pcs · Model lines 6,000 pcs · USD 75,000.00 before extras/);
   assert.equal(order.payment_plan,undefined);
 });
+
+test('one confirmed invoice and one pending PO appear together without adding a balance',async()=>{
+  const bar={},desk={showModal(){},querySelector(){return null}},window={};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync('public/payments.js','utf8'),{
+    document:{getElementById:id=>id==='paymentBar'?bar:desk},window,Workspace:{connected:true},
+    localStorage:{getItem:()=>null},esc:v=>v??'',setInterval:()=>{}
+  });
+  const supplier='Test supplier';
+  const invoice={...i,id:'one',supplier,product:'A',number:'1'};
+  window.Payments.refresh([{...r,po:'PO1',supplier,payment_plan:JSON.stringify([invoice])},{...r,po:'PO4',supplier,name:'B'}]);
+  await bar.onclick({target:{closest:()=>({dataset:{pay:'open'}})}});
+  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*PO1 · A[^]*PO4 · B[^]*Amount unconfirmed/);
+  assert.doesNotMatch(desk.innerHTML,/data-pay="combine:|POs without invoices ·/);
+});

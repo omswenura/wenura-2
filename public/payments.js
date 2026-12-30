@@ -335,6 +335,13 @@
       if(!groups.has(key)) groups.set(key,[]);
       groups.get(key).push(row);
     }
+    const pending=new Map(),other=[];
+    for(const r of missing) {
+      const name=(r.supplier||'').trim().toLowerCase();
+      if(!name||!groups.has(name)) {other.push(r);continue;}
+      if(!pending.has(name)) pending.set(name,[]);
+      pending.get(name).push(r);
+    }
     const rank=x=>!x.balance?3:x.due?0:x.alert?1:2;
     desk.innerHTML=`<header>${button('close','Close')}<h2>Purchasing payment plan</h2></header>
       <p>${today()} · Sri Lanka · ${Workspace.connected?'Last synced records':'Offline · partial records only'}</p>
@@ -355,9 +362,15 @@
         <p>Final balance · ${esc(i.credit||'On completion')}</p>
         ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')}</details>
         ${button('edit:'+idx,'Edit invoice')} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
-      }).join('')}`).join('')}
-      <h3>POs without invoices · ${missing.length}</h3>
-      ${missing.map(r=>`<article>${title(r)} · ${esc(r.supplier)}<p>${esc(orderCheck(r))}</p><p>${timeline(r)}</p>${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('')}`;
+      }).join('')}${pendingOrders(pending.get(group[0].i.supplier.trim().toLowerCase())||[],true)}`).join('')}
+      ${other.length?`<h3>POs without invoices · ${other.length}</h3>${pendingOrders(other,false)}`:''}`;
+  }
+  function pendingOrders(orders,matched) {
+    return orders.map(r=>`<article style="border:1px dashed #c98536;background:#fffbf2">
+      <strong>${title(r)}</strong><p><b>Amount unconfirmed</b> · ${esc(r.supplier)} · Excluded from totals</p>
+      <p>${esc(orderCheck(r))}</p><p>${timeline(r)}</p>
+      ${matched?'<p>Confirm the invoice amount to combine open invoices in the same currency.</p>':''}
+      ${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('');
   }
   const field=(name,label,value='',type='text',extra='required')=>
     `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" maxlength="120" ${extra}></label>`;
