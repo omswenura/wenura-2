@@ -137,3 +137,10 @@ test('combined saves use one atomic commit and reject a stale PO before writing'
   await assert.rejects(api.recordGroup(edits),/revision conflict/);
   assert.equal(commits.length,1);
 });
+
+test('series quantity mismatch shows the model subtotal without creating an invoice',()=>{
+  const {orderCheck}=require('./public/payments');
+  const order={quantity:2000,currency:'USD',series_items:Array(3).fill({quantity:2000,unit_price:12.5})};
+  assert.match(orderCheck(order),/PO 2,000 pcs · Model lines 6,000 pcs · USD 75,000.00 before extras/);
+  assert.equal(order.payment_plan,undefined);
+});

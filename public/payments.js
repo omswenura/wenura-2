@@ -125,6 +125,21 @@
     if(paid>value) throw Error('Recorded payments exceed the invoice total.');
     return [planned,value-planned,value-paid];
   }
+  function orderCheck(r) {
+    const items=r.series_items||[];
+    if(!items.length || !items.every(item=>Number.isSafeInteger(item.quantity)&&item.quantity>0)) return '';
+    const pieces=items.reduce((sum,item)=>sum+item.quantity,0);
+    const mismatch=r.quantity && pieces!==r.quantity;
+    let subtotal='';
+    if(items.every(item=>item.unit_price!=null && /^\d{1,11}(\.\d{1,2})?$/.test(String(item.unit_price)))) {
+      const value=items.reduce((sum,item)=>sum+item.quantity*cents(String(item.unit_price)),0);
+      if(Number.isSafeInteger(value)) subtotal=' · '+r.currency+' '+money(value)+' before extras';
+    }
+    return (mismatch?'Check quantity · PO '+r.quantity.toLocaleString('en-US')+' pcs · ':'')+'Model lines '+pieces.toLocaleString('en-US')+' pcs'+subtotal;
+  }
+  function previousNumber(r,i) {
+    return r.po && i.number!==r.po ? ' · Original reference '+esc(i.number) : '';
+  }
   function invoiceNumber(record, existing) {
     return existing?.number || record.po || '';
   }
@@ -136,7 +151,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -171,7 +186,7 @@
       const reason=x.due?i.currency+' '+money(x.due):i.credit?'Credit due '+i.credit:'Check production';
       return `<button type="button" class="payRow" data-pay="invoice:${rows.indexOf(x)}">
         <span class="payTag p${priority(x)}">${label}</span>
-        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(i.number)}</small></span>
+        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(x.r.po||i.number)}</small></span>
         <span><b>${esc(reason)}</b><small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`;
     });
     for(const r of gaps) entries.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
@@ -195,7 +210,7 @@
       missing=data.filter(r=>!invoices(r).length);
       const alerts=rows.filter(x=>x.alert);
       const gaps=missing.filter(r=>stage(r).final);
-      const names=[...alerts.map(x=>x.i.number+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
+      const names=[...alerts.map(x=>(x.r.po||x.i.number)+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
       const expanded=bar.querySelector?.('.payStrip')?.open;
       bar.innerHTML=focusList(alerts,gaps);
       if(expanded) bar.querySelector('.payStrip').open=true;
@@ -251,8 +266,8 @@
       <p>Amounts start at the full outstanding balance. Reduce any amount for a partial payment.</p>
       ${choices.map(({r,i,balance,due},j)=>`<article class="combineLine">
         <label class="packingLink"><input type="checkbox" name="pick" value="${j}">
-        <span><strong>${esc(i.product)}</strong> · ${esc(i.number)}<br>
-        <small>${esc(r.po)} · Finished ${esc(i.finished||'unconfirmed')}</small><br>
+        <span><strong>${esc(r.po||i.number)} · ${esc(i.product)}</strong><br>
+        <small>Finished ${esc(i.finished||'unconfirmed')}</small><br>
         Outstanding ${money(balance)} · Due now ${money(due)}</span></label>
         <fieldset disabled hidden><div class="payGrid">${amount('sum'+j,'Apply to this invoice',balance,'required max="'+(balance/100).toFixed(2)+'"')}
         ${referenceCode(r,i)?'':field('code'+j,'Product code or series')}</div></fieldset></article>`).join('')}
@@ -330,8 +345,8 @@
       ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}${groupButtons(group)}${combinedHistory(group)}
       ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
         const {i,r}=x,idx=rows.indexOf(x);
-        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
-        <p>${title(r)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
+        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(r.po||i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
+        <p>${esc(i.supplier)}${previousNumber(r,i)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
         <p><b>${!x.balance?'Settled':x.overdue?'Overdue '+money(x.overdue):x.due?'Payment due':x.alert?'Review production / credit terms':'Scheduled'}</b>
         · Due now ${money(x.due)} · Outstanding ${money(x.balance)} · Paid ${money(x.paid)}</p>
         ${x.pending.map(p=>esc(p.kind)+' '+money(p.left)+' · '+esc(p.date==='0000'?'Due on packing':p.date||'On completion')).join('<br>')}
@@ -342,7 +357,7 @@
         ${button('edit:'+idx,'Edit invoice')} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
       }).join('')}`).join('')}
       <h3>POs without invoices · ${missing.length}</h3>
-      ${missing.map(r=>`<article>${title(r)} · ${esc(r.supplier)}<p>${timeline(r)}</p>${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('')}`;
+      ${missing.map(r=>`<article>${title(r)} · ${esc(r.supplier)}<p>${esc(orderCheck(r))}</p><p>${timeline(r)}</p>${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('')}`;
   }
   const field=(name,label,value='',type='text',extra='required')=>
     `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" maxlength="120" ${extra}></label>`;
@@ -357,7 +372,7 @@
     desk.innerHTML=`<div class="invoiceEditor">
       <div class="invoiceHead">
         <div>${button(back,'← Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
-        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(number)}</output></div>
+        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(r.po||number)}</output>${previousNumber(r,i)}</div>
       </div>
       <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
         <p>${esc(i.currency)} ${money(calculate(r,i).balance)} outstanding. Payments cover the earliest scheduled amounts first.</p>
@@ -367,7 +382,8 @@
         <div class="invoicePreview" style="margin:14px 0 0"><div>Payment reference · Automatic
         <b><output id="paymentReference" aria-live="polite"></output></b></div></div></section>`:`
         <section><h3><span>01</span> Invoice details</h3>
-          <div class="payGrid identity">${field('supplier','Supplier',i.supplier)}${field('product','Product / model',i.product)}
+          ${orderCheck(r)?`<p><b>${esc(orderCheck(r))}</b><br>Verify the supplier invoice before saving.</p>`:''}
+          <div class="payGrid identity">${field('supplier','Supplier',i.supplier,'text','required list="paymentSuppliers"')}<datalist id="paymentSuppliers">${[...new Set(rows.map(x=>x.i.supplier))].map(s=>`<option value="${esc(s)}"></option>`).join('')}</datalist>${field('product','Product / model',i.product)}
           <label>Currency<select name="currency" required ${i.receipts.length?'disabled':''}>
           ${['USD','LKR','AED','CNY'].includes(i.currency)?'':'<option value="">Select</option>'}
           ${['USD','LKR','AED','CNY'].map(c=>`<option ${i.currency===c?'selected':''}>${c}</option>`).join('')}</select></label>
@@ -455,7 +471,7 @@
         }
         const result=calculate(r,next);
         const reference=post?'Payment reference '+next.receipts.at(-1).ref+'\n':'';
-        if(!confirm(reference+`Save ${next.supplier} / ${next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
+        if(!confirm(reference+`Save ${next.supplier} / ${r.po||next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
         const updated=list.slice();
         updated[index<0?list.length:index]=next;
         const payment_plan=JSON.stringify(updated);
