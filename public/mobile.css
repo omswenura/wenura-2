@@ -142,6 +142,7 @@ select{width:100%;padding:11px;border:1px solid var(--border);border-radius:6px;
 .document-panel{padding:20px;margin-bottom:20px}.document-panel h2{font-size:17px;margin:0 0 8px}.document-panel p{margin:8px 0;color:#55545a;font-size:13px}.document-panel label{display:block;margin:14px 0 6px;font-weight:700;font-size:13px}.document-panel select,.document-panel input{display:block;width:100%;max-width:480px;padding:9px;border:1px solid #cbcbd0;border-radius:7px;background:#fff}.document-panel button.primary{margin-top:12px}.document-panel ul{padding-left:20px}.document-panel li{margin:12px 0;overflow-wrap:anywhere}.document-panel li button{margin:3px}
 
 #workspaceApp:has(.overview-dashboard) .record-banner{display:none}
+#workspaceApp:has(#workflowTasks, #setupForm) #paymentBar{display:none}
 
 body:has(.overview-dashboard) main>header>span:first-child{display:none}
 body:has(.overview-dashboard) main>header{justify-content:flex-end}
