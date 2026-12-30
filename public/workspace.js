@@ -312,6 +312,18 @@ const Workspace = (() => {
       refresh();
       await sync();
     },
+    async recordGroup(edits) {
+      if(!connected||pendingOnline||queue.length) throw Error('Finish syncing before recording a combined payment.');
+      if(!api.recordGroup) throw Error('Reload the updated workspace to combine invoices.');
+      await api.recordGroup(edits);
+      const updated=await api.orders();
+      records=updated;
+      await persist(mergeCache(records));
+      for(const edit of edits) {
+        const saved=records.find(r=>r.id===edit.po_id);
+        if(saved?.payment_plan!==edit.fields.payment_plan) throw Error('Payment submitted. Verify the latest invoice history.');
+      }
+    },
     async command(command) {
       if (!connected) throw new Error('Connect to the internet for this action.');
       const signature = JSON.stringify(command);

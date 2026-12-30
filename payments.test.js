@@ -93,3 +93,47 @@ test('automatic references use SKU, series, payment date and a PO-wide sequence'
   assert.throws(()=>paymentReference(record,' ','2025-01-23'));
   assert.throws(()=>paymentReference(record,'AC-10','2025-02-30'));
 });
+
+test('one supplier payment allocates exactly once per selected invoice',()=>{
+  const {combinedPayment}=require('./public/payments');
+  const invoice=id=>({...i,id,number:id,product:'T'+id,supplier:'Supplier',receipts:[]});
+  const order=(id,items)=>({...r,id,po:id,revision:1,payment_plan:JSON.stringify(items)});
+  const one=invoice('1'),two=invoice('2'),three=invoice('3'),four=invoice('4');
+  const first=order('PO1',[one,two,four]),second=order('PO2',[three]);
+  const lines=[{r:first,i:one,amount:10010},{r:first,i:two,amount:2000},{r:second,i:three,amount:2500}];
+  const build=items=>combinedPayment(items,'2025-01-01','11112222-3333');
+  const plan=build(lines);
+  assert.equal(plan.total,14510);
+  assert.equal(plan.edits.length,2);
+  const [x,y,z]=JSON.parse(plan.edits[0].fields.payment_plan);
+  assert.equal(calculate(first,x).balance,0);
+  assert.equal(calculate(first,y).balance,8010);
+  assert.equal(z.receipts.length,0);
+  assert.equal(x.receipts[0].ref,JSON.parse(plan.edits[1].fields.payment_plan)[0].receipts[0].ref);
+  assert.equal(x.receipts[0].groupTotal,14510);
+  assert.throws(()=>build(lines.slice(0,1)));
+  assert.throws(()=>build([lines[0],lines[0]]));
+  assert.throws(()=>build([lines[0],{...lines[1],amount:10011}]));
+  for(const change of [{supplier:'Other'},{currency:'CNY'}])
+    assert.throws(()=>build([lines[0],{...lines[1],i:{...two,...change}}]),/one supplier/);
+});
+test('combined saves use one atomic commit and reject a stale PO before writing',async()=>{
+  const context={WenuraDrive:{create:()=>({})},crypto:require('node:crypto')};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync('public/spark-workspace.js','utf8'),context);
+  const commits=[];
+  const request=async(url,options)=>{
+    if(url.endsWith(':commit')) return commits.push(JSON.parse(options.body).writes);
+    if(url.includes('/sparkRequests/')) throw {status:404};
+    const id=url.split('/').pop();
+    return {updateTime:'version-'+id,fields:{id:{stringValue:id},po_number:{stringValue:id},revision:{integerValue:'1'}}};
+  };
+  const api=context.WenuraSpark.connect({config:{projectId:'test'},request,headers:async()=>({})});
+  const edits=['a','b'].map(po_id=>({action:'edit',po_id,expected_revision:1,fields:{payment_plan:'[]'}}));
+  await api.recordGroup(edits);
+  assert.equal(commits.length,1);
+  assert.equal(commits[0].length,4);
+  assert.equal(commits[0][2].currentDocument.updateTime,'version-b');
+  edits[1].expected_revision=2;
+  await assert.rejects(api.recordGroup(edits),/revision conflict/);
+  assert.equal(commits.length,1);
+});

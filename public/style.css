@@ -160,3 +160,11 @@
  .invoiceActions p:empty {display:none}
  .invoiceActions p:not(:empty) {flex-basis:100%}
 }
+
+#paymentDesk .combineLine {padding:12px;margin:8px 0}
+#paymentDesk .combineLine:has(input:checked) {background:#effaf7;border-color:#138378}
+#paymentDesk .combineLine .packingLink {margin:0;cursor:pointer;line-height:1.65}
+#paymentDesk .combineLine fieldset {padding:0;border:none;min-width:0}
+#paymentDesk .combineLine input[type=checkbox] {width:20px;height:20px;accent-color:#08776e}
+#paymentDesk [data-pay^="combine:"] {color:white;background:#126963;border:none}
+#paymentDesk .invoiceActions button:disabled {opacity:.5}

@@ -59,7 +59,7 @@
     const number = (key, sequence) => key + '-' + String(sequence).padStart(4, '0');
     const drive = root.WenuraDrive.create(config.driveClientId, async () => (await session())?.user.email);
 
-    async function prepare(id, command) {
+    async function prepare(id, command, batch) {
       if (command.action === 'create' && (typeof command.fields?.name !== 'string' || !command.fields.name.trim())) {
         throw error('Enter a product, model or series name before saving.', 'INVALID_ARGUMENT');
       }
@@ -125,6 +125,7 @@
       writes.push(write(path, po, current), write(receiptPath, {
         signature, result, action, step_id, marked, expected_marked, confirmed
       }));
+      if (batch) { batch.push(...writes); return result; }
       await commit(writes).catch(async cause => {
         cause.retryCommit = ['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(cause.code);
         if (cause.code === 'PERMISSION_DENIED') {
@@ -199,6 +200,16 @@
             return record({ ...po, workflow: { ...root.Workflow.templates[po.category], ...flow, category: po.category },
               series_items, attachments: files.filter(file => file.status === 'ready') });
           }));
+      },
+      async recordGroup(edits) {
+        const writes=[];
+        for(const edit of edits) {
+          if(edit.action!=='edit'||!edit.fields.payment_plan) throw Error('Invalid invoice edit.');
+          await prepare(crypto.randomUUID(),edit,writes);
+        }
+        if(writes.length!==2*edits.length || !writes.length) throw Error('Payment edit conflict.');
+        // Every PO and its revision receipt must succeed in one Firestore commit.
+        await commit(writes);
       },
       mutate,
       connectDrive: () => drive.authorize(),

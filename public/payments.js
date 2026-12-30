@@ -77,6 +77,46 @@
     while(used.has(prefix+String(n).padStart(2,'0'))) n++;
     return prefix+String(n).padStart(2,'0');
   }
+  function combinedPayment(lines,date,id) {
+    if(lines.length<2) throw Error('Select at least two invoices.');
+    const orders=new Map(), seen=new Set(), codes=new Set();
+    const {supplier,currency}=lines[0].i;
+    let total=0;
+    for(const line of lines) {
+      const {r,i,amount}=line;
+      if(!supplier.trim() || supplier.trim().toLowerCase()!==i.supplier.trim().toLowerCase() || currency!==i.currency)
+        throw Error('Select one supplier and one currency.');
+      const key=JSON.stringify([r.id,i.id]);
+      if(!i.id || seen.has(key)) throw Error('Check the selected invoices for duplicates.');
+      seen.add(key);
+      if(!orders.has(r.id)) orders.set(r.id,{r,list:invoices(r)});
+      const order=orders.get(r.id);
+      const target=order.list.find(x=>x.id===i.id);
+      if(!target || r.revision!==order.r.revision || target.supplier!==i.supplier || target.currency!==currency)
+        throw Error('Invoice changed. Sync before recording this payment.');
+      if(!Number.isSafeInteger(amount)||amount<=0||amount>calculate(r,target).balance)
+        throw Error('Enter an amount within the outstanding balance for '+i.product+'.');
+      total+=amount;
+      if(!Number.isSafeInteger(total)) throw Error('Payment exceeds supported range.');
+      const code=referenceCode(r,target)||line.code?.trim();
+      paymentReference(r,code,date);
+      codes.add(code);
+      if(!referenceCode(r,target)) target.paymentCode=code;
+    }
+    const ref=[...codes].join(' + ')+' / '+date+' / GROUP-'+id.slice(0,8).toUpperCase();
+    for(const {r,i,amount} of lines) {
+      const target=orders.get(r.id).list.find(x=>x.id===i.id);
+      if(target.receipts.some(p=>p.groupId===id||p.ref===ref)) throw Error('Payment already recorded.');
+      target.receipts.push({amount,date,ref,groupId:id,groupTotal:total,groupSize:lines.length});
+    }
+    const edits=[...orders.values()].map(({r,list})=>{
+      const payment_plan=JSON.stringify(list);
+      const edit={action:'edit',po_id:r.id,expected_revision:r.revision,fields:{payment_plan}};
+      if(payment_plan.length>100000||JSON.stringify(edit).length>50000) throw Error('Payment history limit reached for '+r.po+'.');
+      return edit;
+    });
+    return {edits,total,ref};
+  }
   function paymentSplit(total, amounts, receipts) {
     const value=cents(total);
     const planned=amounts.reduce((sum,n)=>sum+(n?cents(n):0),0);
@@ -96,7 +136,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -175,6 +215,103 @@
   function timeline(r) {
     return `<small>Production date ${esc(r.productionDate||'—')} · PO deadline ${esc(r.deadline||'—')} · ${esc(stage(r).label)}</small>`;
   }
+  function combinedHistory(group) {
+    const payments=new Map();
+    for(const {r,i} of group) for(const p of i.receipts) {
+      if(!p.groupId) continue;
+      if(!payments.has(p.groupId)) payments.set(p.groupId,{p,currency:i.currency,items:[]});
+      payments.get(p.groupId).items.push({po:r.po,product:i.product,amount:p.amount});
+    }
+    if(!payments.size) return '';
+    return `<details><summary>Combined payment history (${payments.size})</summary>
+      ${[...payments.values()].sort((a,b)=>b.p.date.localeCompare(a.p.date)).map(({p,currency,items})=>`
+        <article><strong>${esc(p.date)} · ${esc(currency)} ${money(p.groupTotal)}</strong>
+        <p>${esc(p.ref)}</p>
+        ${items.map(x=>esc(x.po+' · '+x.product)+' · '+money(x.amount)).join('<br>')}
+        ${items.length===p.groupSize?'':'<p>Some invoices are outside this view.</p>'}</article>`).join('')}</details>`;
+  }
+  function groupButtons(group) {
+    const currencies=[...new Set(group.map(x=>x.i.currency))];
+    return currencies.map(currency=>{
+      const open=group.filter(x=>x.balance && x.i.currency===currency);
+      return open.length>1?button('combine:'+rows.indexOf(open[0]),'Combine invoices · '+esc(currency)+' ('+open.length+')'):'';
+    }).join(' ');
+  }
+  function combine(anchor) {
+    editing=true;
+    const {supplier,currency}=anchor.i;
+    const choices=rows.filter(x=>x.balance && x.i.currency===currency &&
+      x.i.supplier.trim().toLowerCase()===supplier.trim().toLowerCase())
+      .sort((a,b)=>(a.i.finished||'9999').localeCompare(b.i.finished||'9999'));
+    const id=crypto.randomUUID();
+    desk.innerHTML=`<div class="invoiceEditor"><div class="invoiceHead"><div>
+      ${button('open','← Payment plan')}<h2>Combine invoices</h2></div>
+      <div class="invoiceId">${esc(supplier)}<output>${esc(currency)}</output></div></div>
+      <form><section><h3><span>01</span> Select invoices</h3>
+      <p>Amounts start at the full outstanding balance. Reduce any amount for a partial payment.</p>
+      ${choices.map(({r,i,balance,due},j)=>`<article class="combineLine">
+        <label class="packingLink"><input type="checkbox" name="pick" value="${j}">
+        <span><strong>${esc(i.product)}</strong> · ${esc(i.number)}<br>
+        <small>${esc(r.po)} · Finished ${esc(i.finished||'unconfirmed')}</small><br>
+        Outstanding ${money(balance)} · Due now ${money(due)}</span></label>
+        <fieldset disabled hidden><div class="payGrid">${amount('sum'+j,'Apply to this invoice',balance,'required max="'+(balance/100).toFixed(2)+'"')}
+        ${referenceCode(r,i)?'':field('code'+j,'Product code or series')}</div></fieldset></article>`).join('')}
+      </section><section><h3><span>02</span> Review payment</h3>
+      <div class="payGrid">${field('date','Payment date',today(),'date','required max="'+today()+'"')}</div>
+      <div class="invoicePreview" aria-live="polite"></div>
+      <small>Records one payment across the selected invoices. No funds are transferred.</small></section>
+      <div class="invoiceActions"><p role="alert"></p><button class="primary" type="submit" disabled>Record combined payment</button></div></form></div>`;
+    desk.scrollTop=0;
+    const form=desk.querySelector('form'),submit=form.querySelector('[type=submit]');
+    const preview=form.querySelector('.invoicePreview'),status=form.querySelector('[role=alert]');
+    function review() {
+      submit.disabled=true;
+      status.textContent='';
+      const selected=[];
+      for(const box of form.querySelectorAll('[name=pick]')) {
+        const fields=box.closest('article').querySelector('fieldset');
+        fields.disabled=fields.hidden=!box.checked;
+        if(box.checked) selected.push(Number(box.value));
+      }
+      let total=0;
+      try {
+        const lines=selected.map(j=>{
+          const n=cents(form.elements['sum'+j].value);
+          total+=n;
+          return {...choices[j],amount:n,code:form.elements['code'+j]?.value};
+        });
+        preview.textContent=selected.length+' selected · '+currency+' '+money(total);
+        if(lines.length<2) return;
+        const date=form.elements.date.value;
+        const plan=combinedPayment(lines,date,id);
+        preview.innerHTML=`<div>${lines.length} invoices · Combined payment<b>${esc(currency)} ${money(plan.total)}</b></div><div>Payment reference<b>${esc(plan.ref)}</b></div>`;
+        submit.disabled=false;
+        return {plan,lines,date};
+      } catch(error) {
+        preview.textContent=selected.length+' selected · Check payment details';
+        status.textContent=error.message;
+      }
+    }
+    form.oninput=form.onchange=review;
+    review();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const result=review();
+      if(!result) return;
+      const {plan,lines,date}=result;
+      const detail=lines.map(x=>x.r.po+' · '+x.i.product+' · '+money(x.amount)+' → remaining '+money(x.balance-x.amount)).join('\n');
+      if(!confirm('Record '+currency+' '+money(plan.total)+' paid to '+supplier+' on '+date+'?\n'+plan.ref+'\n'+detail)) return;
+      submit.disabled=true;
+      let failure;
+      const saved=await Workspace.run(()=>Workspace.recordGroup(plan.edits),message=>{failure=message;});
+      if(!desk.contains(form)) return;
+      if(saved) {overview();desk.scrollTop=0;}
+      else {
+        status.textContent=(failure||'Workspace busy.')+' Sync and check payment history before retrying.';
+        submit.disabled=false;
+      }
+    };
+  }
   function overview() {
     editing=false;
     const groups=new Map();
@@ -190,7 +327,7 @@
       Outstanding includes future payments. Totals exclude unentered invoices. Sync before paying.</article>
       ${button('add','+ Add invoice')} ${button('notify',localStorage.getItem('supplierAlerts')==='on'?'Disable desktop alerts':'Enable desktop alerts')}
       <p>Daily alerts while open. Confirm each finish date for payment order. Credit balances follow the agreed due date.</p>
-      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}
+      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}${groupButtons(group)}${combinedHistory(group)}
       ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
         const {i,r}=x,idx=rows.indexOf(x);
         return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
@@ -201,7 +338,7 @@
         <details><summary>Schedule & payment history</summary>
         ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
         <p>Final balance · ${esc(i.credit||'On completion')}</p>
-        ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)).join('<br>')}</details>
+        ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')}</details>
         ${button('edit:'+idx,'Edit invoice')} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
       }).join('')}`).join('')}
       <h3>POs without invoices · ${missing.length}</h3>
@@ -348,6 +485,7 @@
       target.scrollIntoView({block:'center'});
     }
     if(key==='new'&&!desk.open) desk.showModal();
+    if(key==='combine') combine(rows[n]);
     if(key==='close') desk.close();
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
     if(key==='add') {
