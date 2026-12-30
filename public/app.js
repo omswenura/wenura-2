@@ -46,9 +46,20 @@ function validModelCode(value) {
 }
 const modelHint = 'Enter only the model number, such as AC10 or X45 PRO.';
 
-function seriesItemRow(item = {}, itemId = crypto.randomUUID()) {
+const cableConnectors = ['USB-C','Lightning','Micro-USB','Type-C to Type-C','Type-C to Lightning','Other'];
+const cableKeys = ['spec_electrical', 'spec_connectors'];
+function cableValue(record, key, id) {
+  const value = record?.[key];
+  return typeof value === 'string' ? value : value?.[id] || '';
+}
+
+function seriesItemRow(item = {}, itemId = crypto.randomUUID(), source) {
+  const id = item.item_id || itemId;
+  const connector = cableValue(source, 'spec_connectors', id);
   return `<fieldset class="series-item" data-item-id="${esc(itemId)}"><legend>Series item</legend><div class="spec-grid">
     <label>Model number<input data-item-field="model" autocomplete="off" spellcheck="false" placeholder="e.g. AC10" maxlength="120" required value="${esc(item.model)}"></label>
+    <label>Wattage / amperage / voltage<input data-item-field="spec_electrical" maxlength="160" placeholder="e.g. 60W · 3A · 20V" value="${esc(cableValue(source, 'spec_electrical', id))}"></label>
+    <label>Connector combination<select data-item-field="spec_connectors"><option value="">Select…</option>${cableConnectors.map(option => `<option ${connector === option ? 'selected' : ''}>${option}</option>`).join('')}</select></label>
     <label>SKU / product code<input data-item-field="sku" maxlength="80" value="${esc(item.sku)}"></label>
     <label>Colour / finish<input data-item-field="colour" maxlength="80" value="${esc(item.colour)}"></label>
     <label>Item quantity<input type="number" data-item-field="quantity" min="1" step="1" value="${esc(item.quantity)}"></label>
@@ -77,13 +88,30 @@ function bindSeriesForm(form, category, record) {
     for (const row of otherRows) {
       for (const input of row.querySelectorAll('[data-item-field]')) {
         const key = input.dataset.itemField;
-        if (key === 'model' || edited.has(input) || (input.value && !copied.has(input))) continue;
+        if (input.disabled || key === 'model' || edited.has(input) || (input.value && !copied.has(input))) continue;
         input.value = source[key];
         copied.add(input);
       }
     }
   }
+  function syncCableFields() {
+    const cable = selectedCategory === 'cable' && mode.value === 'series';
+    function toggle(input, visible) {
+      input.disabled = !visible;
+      input.closest('label').hidden = !visible;
+    }
+    for (const key of cableKeys) {
+      const shared = form.elements[key];
+      if (shared) toggle(shared, !cable);
+      for (const input of list.querySelectorAll('[data-item-field="' + key + '"]')) {
+        if (cable && input.disabled && !input.value && shared?.value && !edited.has(input)) input.value = shared.value;
+        toggle(input, cable);
+      }
+    }
+    for (const input of list.querySelectorAll('[data-item-field="sku"],[data-item-field="packaging"]')) toggle(input, !cable);
+  }
   function updateRows() {
+    syncCableFields();
     const rows = [...list.children];
     rows.forEach((row, index) => {
       row.querySelector('legend').textContent = `Item ${index + 1}`;
@@ -98,13 +126,14 @@ function bindSeriesForm(form, category, record) {
     modeLabel.hidden = !allowed;
     section.hidden = !isSeries;
     section.disabled = !isSeries;
+    syncCableFields();
     form.elements.poModelCode.required = true;
     form.elements.poModelCode.setCustomValidity('');
     nameLabel.textContent = isSeries ? 'Series name (required)' : 'Model number (required)';
     form.elements.poModelCode.placeholder = isSeries ? 'e.g. AC Travel Series' : 'e.g. AC10';
   }
   function add(item, id) {
-    list.insertAdjacentHTML('beforeend', seriesItemRow(item, id));
+    list.insertAdjacentHTML('beforeend', seriesItemRow(item, id, item ? record : null));
     updateRows();
     fillSharedDetails();
   }
@@ -137,7 +166,7 @@ function bindSeriesForm(form, category, record) {
       if (section.disabled) return [];
       return [...list.children].map(row => ({
         item_id: row.dataset.itemId,
-        ...Object.fromEntries([...row.querySelectorAll('[data-item-field]')].map(input => [
+        ...Object.fromEntries([...row.querySelectorAll('[data-item-field]')].filter(input => !cableKeys.includes(input.dataset.itemField)).map(input => [
           input.dataset.itemField, input.type === 'number' ? (input.value === '' ? null : input.valueAsNumber) : input.value.trim()
         ]))
       }));
@@ -148,6 +177,7 @@ function bindSeriesForm(form, category, record) {
 function seriesSummary(record) {
   const items = record.series_items || [];
   if (!items.length) return '';
+  const cable = record.template === 'cable';
   const withQuantity = items.filter(item => item.quantity !== null);
   const subtotal = withQuantity.reduce((sum, item) => sum + item.quantity, 0);
   const { packaging, pending } = productCharges(record, record);
@@ -157,14 +187,14 @@ function seriesSummary(record) {
     ? `<strong>${displayUnitCost(record, packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`
     : 'Not entered';
   return `<section class="panel series-summary" id="seriesSummary"><h2>Series items</h2>
-    <p>${items.length} items share this PO, its specifications, and workflow.${withQuantity.length ?
+    <p>${items.length} items share this PO and workflow.${withQuantity.length ?
       ` ${withQuantity.length === items.length ? 'Total item quantity' : 'Quantity recorded so far'}: ${subtotal.toLocaleString()}.` : ''}</p>
-    <div class="series-table"><table><thead><tr><th>Model</th><th>SKU</th><th>Colour</th><th>Quantity</th><th>Base unit price</th><th>${costLabel}</th><th>Full cost per unit</th><th>Notes</th></tr></thead>
+    <div class="series-table"><table><thead><tr><th>Model</th>${cable ? '<th>Wattage / amperage / voltage</th><th>Connector combination</th>' : '<th>SKU</th>'}<th>Colour</th><th>Quantity</th><th>Base unit price</th><th>${costLabel}</th><th>Full cost per unit</th><th>Notes</th></tr></thead>
     <tbody>${items.map(item => {
       const base = modelUnitCost(record, item);
-      return `<tr><th scope="row">${esc(item.model)}</th><td>${esc(item.sku || '—')}</td><td>${esc(item.colour || '—')}</td>
+      return `<tr><th scope="row">${esc(item.model)}</th>${cable ? cableKeys.map(key => `<td>${esc(cableValue(record, key, item.item_id) || '—')}</td>`).join('') : `<td>${esc(item.sku || '—')}</td>`}<td>${esc(item.colour || '—')}</td>
       <td>${esc(item.quantity ?? '—')}</td><td>${base === null ? '—' : displayUnitCost(record, base)}</td>
-      <td class="series-unit-cost">${packagingCell}${item.packaging ? `<small>${esc(item.packaging)}</small>` : ''}</td>
+      <td class="series-unit-cost">${packagingCell}${!cable && item.packaging ? `<small>${esc(item.packaging)}</small>` : ''}</td>
       <td class="series-unit-cost">${base === null ? 'Base price needed' : `<strong>${displayUnitCost(record, base + packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`}</td>
       <td>${esc(item.notes || '—')}</td></tr>`;
     }).join('')}</tbody></table></div></section>`;
@@ -337,9 +367,9 @@ function technicalFields(templateId,record){
     cable:[
       selectField(record,'spec_material','Cable material',['TPE','PVC','Braided nylon/polyester','Silicone','Other']),
       selectField(record,'spec_conductor','Conductor material',['Pure copper','Copper alloy','Aluminum-plated','Other']),
-      textField(record,'spec_electrical','Wattage / amperage / voltage','e.g. 60W · 3A · 20V'),
+      textField({spec_electrical:cableValue(record, 'spec_electrical')},'spec_electrical','Wattage / amperage / voltage','e.g. 60W · 3A · 20V'),
       selectField(record,'spec_length','Length',['1m','2m','3m','Other']),
-      selectField(record,'spec_connectors','Connector combination',['USB-C','Lightning','Micro-USB','Type-C to Type-C','Type-C to Lightning','Other'])
+      selectField(record,'spec_connectors','Connector combination',cableConnectors)
     ],
     tws:[
       selectField(record,'spec_product_type','Product type',['TWS','OWS']),
@@ -539,14 +569,14 @@ function bindPreviousProduct(form, record, series, updatePackaging, updateSticke
     }
     updatePackaging();
     for (const input of form.querySelectorAll('#setupSpecifications [name^="spec_"]')) {
-      put(input, po[input.name]);
+      put(input, cableKeys.includes(input.name) ? cableValue(po, input.name, item?.item_id) : po[input.name]);
     }
     fields.spec_product_type?.dispatchEvent(new Event('change'));
     if (isSeries() && !record && ![...list.querySelectorAll('[data-item-field]')].some(el => el.value)) {
       savedRows = [...list.children];
       list.innerHTML = po.series_items.map(row => seriesItemRow({
         ...row, quantity:null, unit_price:sameCurrency ? row.unit_price : null
-      })).join('');
+      }, undefined, po)).join('');
       series.updateRows();
       updateStickerEstimate();
     }
@@ -789,6 +819,13 @@ function setup(templateId,record=null){
     copyPreviousCosts(fields);
     feedback.hidden = true;
     const items = series.read();
+    if (items.length && values.template === 'cable') {
+      const rows = [...form.querySelectorAll('#seriesItems .series-item')];
+      for (const key of cableKeys) {
+        fields.specifications[key] = Object.fromEntries(rows.map(row =>
+          [row.dataset.itemId, row.querySelector('[data-item-field="' + key + '"]').value.trim()]));
+      }
+    }
     const seriesError = WenuraSeries.validate(values.template, fields.name, items);
     if (seriesError) {
       feedback.textContent = seriesError;
@@ -984,7 +1021,7 @@ function productFragments(query,records){
     const fields=[record.name,record.po,record.brand,record.supplier,record.template,record.packagingDetails,
       record.manufacturingCountry,record.productionDate,record.sku];
     for(const [key,value] of Object.entries(record)){
-      if(key.startsWith('spec_')&&value!=null&&String(value).trim())fields.push(historySpecTitle(key),value);
+      if(key.startsWith('spec_')&&value!=null&&String(value).trim())fields.push(historySpecTitle(key),...(typeof value === 'object' ? Object.values(value) : [value]));
     }
     for(const [label,,keys] of historyDetails){
       if(keys.some(k=>record[k]!=null&&String(record[k]).trim()))fields.push(label);
@@ -1046,6 +1083,10 @@ function historyDetailValues({ record, item }, keys) {
   };
   return keys.flatMap(key => {
     let value = itemValues && Object.hasOwn(itemValues, key) ? itemValues[key] : record[key];
+    if (value && typeof value === 'object' && ['spec_electrical', 'spec_connectors'].includes(key)) {
+      value = item ? value[item.item_id] : (record.series_items || [])
+        .filter(row => value[row.item_id]).map(row => row.model + ': ' + value[row.item_id]).join(' · ');
+    }
     if (value == null || String(value).trim() === '') return [];
     if (key === 'unitPrice') value = `${value} ${record.currency || ''}`.trim();
     if (batteryCapacityFields.has(key)) value = formatBatteryCapacity(String(value));
@@ -1136,6 +1177,7 @@ function searchHistory(query){
   const value=(record,key)=>{
     if (key === 'template') return template(record.template)?.title || record.template;
     if (key === 'series_items') return record.series_items?.map(item => item.sku ? `${item.model} (${item.sku})` : item.model).join(', ');
+    if (cableKeys.includes(key)) return historyDetailValues({record}, [key])[0];
     return record[key];
   };
   if (matches.some(record => record.series_items?.length)) fields.splice(1, 0, ['Series items','series_items']);
