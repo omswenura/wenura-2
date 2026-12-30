@@ -158,3 +158,24 @@ test('one confirmed invoice and one pending PO appear together without adding a 
   assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*PO1 · A[^]*PO4 · B[^]*Amount unconfirmed/);
   assert.doesNotMatch(desk.innerHTML,/data-pay="combine:|POs without invoices ·/);
 });
+
+test('merged invoice keeps one shared total, history and settlement for both orders',()=>{
+  const {mergedPlan,linked}=require('./public/payments');
+  const supplier='Shared supplier';
+  const invoice={...i,id:'inv',supplier,number:'1',product:'Series A',total:28750000,parts:[],receipts:[{amount:500000,ref:'one'},{amount:2000000,ref:'two'}]};
+  const first={...r,id:'first',revision:1,po:'PO1',payment_plan:JSON.stringify([invoice])};
+  const second={...r,id:'second',revision:2,po:'PO2',supplier,currency:'USD',name:'Series B'};
+  const make=p=>mergedPlan({r:first,i:invoice},[p],28750000);
+  const result=make(second);
+  assert.equal(result.paid,2500000);
+  assert.equal(result.balance,26250000);
+  const [item]=JSON.parse(result.edits[0].fields.payment_plan);
+  assert.deepEqual(item.members.map(m=>m.po),['PO1','PO2']);
+  assert.equal(linked(result.edits[1].fields),'first');
+  item.receipts.push({amount:result.balance});
+  assert.equal(calculate(first,item).balance,0);
+  assert.throws(()=>make({...second,currency:'CNY'}));
+  assert.throws(()=>make({...second,supplier:'Other'}));
+  assert.throws(()=>make({...second,...result.edits[1].fields}));
+  assert.equal(make({...second,payment_plan:JSON.stringify([{...invoice,receipts:[{amount:100,ref:'three'}]}])}).paid,2500100);
+});

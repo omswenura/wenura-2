@@ -7,6 +7,45 @@
   }
   const money = n => (n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const invoices = r => JSON.parse(r.payment_plan || '[]');
+  const linked=r=>invoices(r)[0]?.mergedInto;
+  const merged=r=>linked(r)||invoices(r).some(i=>i.members?.length);
+  const labelFor=(r,i)=>i.members?.map(m=>m.po).join(' + ')||r.po||i.number;
+  function canJoin(anchor,r) {
+    const list=invoices(r);
+    const source=list[0]||r;
+    return anchor.r.id!==r.id && !merged(r) && list.length<=1 && source.currency===anchor.i.currency &&
+      source.supplier?.trim() && source.supplier.trim().toLowerCase()===anchor.i.supplier.trim().toLowerCase();
+  }
+  function mergedPlan(anchor,others,total) {
+    const {r,i}=anchor;
+    const list=invoices(r);
+    if(!others.length || merged(r)||list.length!==1||list[0].id!==i.id||
+      new Set([r,...others].map(p=>p.id)).size!==others.length+1 || others.some(p=>!canJoin(anchor,p)))
+      throw Error('Select distinct, unmerged orders with one supplier and currency.');
+    if(!Number.isSafeInteger(total)||total<=0) throw Error('Enter the confirmed shared invoice total.');
+    const target=list[0];
+    const member=p=>({id:p.id,po:p.po,product:invoices(p)[0]?.product||p.name,number:invoices(p)[0]?.number||p.po});
+    target.members=[r,...others].map(member);
+    target.originalTotal=target.total;
+    target.total=total;
+    const edit=(p,data)=>{
+      const command={action:'edit',po_id:p.id,expected_revision:p.revision,fields:{payment_plan:JSON.stringify(data)}};
+      if(JSON.stringify(command).length>50000) throw Error('Payment history limit reached for '+p.po);
+      return command;
+    };
+    const links=others.map(p=>{
+      const previous=invoices(p)[0];
+      if(previous) {
+        for(const receipt of previous.receipts) {
+          if(target.receipts.some(x=>x.ref===receipt.ref)) throw Error('Overlapping payment references. Reconcile the payment history first.');
+          target.receipts.push({...receipt,sourcePo:p.po});
+        }
+      }
+      return edit(p,[{mergedInto:r.id,po:r.po,previous:previous||null}]);
+    });
+    const result=calculate(r,target);
+    return {edits:[edit(r,list),...links],paid:result.paid,balance:result.balance};
+  }
   function stage(r) {
     const next = r.workflow.steps.find(s=>!r.done[s.id]);
     const marked = key => r.done[r.template+'-dispatch-'+key];
@@ -55,6 +94,7 @@
     return [...byCurrency(rows)].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
   }
   function referenceCode(record,invoice) {
+    if(invoice.members) return invoice.members.map(m=>m.product).join(' + ');
     const saved=invoice.paymentCode?.trim();
     if(saved) return saved;
     const product=invoice.product?.trim()||'';
@@ -151,7 +191,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -186,7 +226,7 @@
       const reason=x.due?i.currency+' '+money(x.due):i.credit?'Credit due '+i.credit:'Check production';
       return `<button type="button" class="payRow" data-pay="invoice:${rows.indexOf(x)}">
         <span class="payTag p${priority(x)}">${label}</span>
-        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(x.r.po||i.number)}</small></span>
+        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(labelFor(x.r,i))}</small></span>
         <span><b>${esc(reason)}</b><small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`;
     });
     for(const r of gaps) entries.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
@@ -206,11 +246,15 @@
     records=data;
     active=true;
     try {
-      rows=data.flatMap(r=>invoices(r).map(i=>calculate(r,i)));
+      rows=data.filter(r=>!linked(r)).flatMap(r=>invoices(r).map(i=>{
+        const row=calculate(r,i);
+        if(row.balance && i.members?.some(m=>data.some(p=>p.id===m.id && stage(p).final))) row.alert=true;
+        return row;
+      }));
       missing=data.filter(r=>!invoices(r).length);
       const alerts=rows.filter(x=>x.alert);
       const gaps=missing.filter(r=>stage(r).final);
-      const names=[...alerts.map(x=>(x.r.po||x.i.number)+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
+      const names=[...alerts.map(x=>labelFor(x.r,x.i)+' · '+x.i.product),...gaps.map(r=>r.po+' needs invoice')];
       const expanded=bar.querySelector?.('.payStrip')?.open;
       bar.innerHTML=focusList(alerts,gaps);
       if(expanded) bar.querySelector('.payStrip').open=true;
@@ -245,6 +289,49 @@
         ${items.map(x=>esc(x.po+' · '+x.product)+' · '+money(x.amount)).join('<br>')}
         ${items.length===p.groupSize?'':'<p>Some invoices are outside this view.</p>'}</article>`).join('')}</details>`;
   }
+  function mergeEditor(anchor) {
+    editing=true;
+    const {r,i}=anchor;
+    const choices=records.filter(p=>canJoin(anchor,p));
+    desk.innerHTML=`<div class="invoiceEditor"><div class="invoiceHead"><div>${button('open','← Payment plan')}<h2>Merge into one invoice</h2></div>
+      <div class="invoiceId">${esc(i.supplier)}<output>${esc(i.currency)}</output></div></div>
+      <form><section><h3>Keep this invoice and its payment schedule</h3>
+      <p>${title(r)} · ${money(i.total)} invoiced · ${money(anchor.paid)} paid</p>
+      <h3>Include these orders</h3>
+      ${choices.map((p,j)=>`<label class="packingLink"><input type="checkbox" name="join" value="${j}"><span>${title(p)}<br>${invoices(p).length?'Recorded total '+money(invoices(p)[0].total):'No separate invoice'}</span></label>`).join('')}
+      </section><section>${amount('shared','Shared invoice total ('+i.currency+')',i.total)}
+      <p>Enter the total covering all selected POs once. Existing payments carry over. Only the first invoice’s schedule stays active. This replaces separate balances and cannot be undone here.</p>
+      <div class="invoicePreview" aria-live="polite"></div></section>
+      <div class="invoiceActions"><p role="alert"></p><button type="submit" class="primary" disabled>Merge invoice</button></div></form></div>`;
+    desk.scrollTop=0;
+    const form=desk.querySelector('form'),submit=form.querySelector('[type=submit]'),preview=form.querySelector('.invoicePreview');
+    function review(){
+      submit.disabled=true;
+      const data=new FormData(form);
+      const selected=data.getAll('join').map(n=>choices[Number(n)]);
+      if(!selected.length){preview.textContent='Select at least one additional PO.';return;}
+      try {
+        const total=cents(data.get('shared'));
+        const plan=mergedPlan(anchor,selected,total);
+        const summary=[r,...selected].map(p=>p.po).join(' + ')+' · '+i.currency+' '+money(total)+' total · '+money(plan.paid)+' paid · '+money(plan.balance)+' outstanding';
+        preview.textContent=summary;
+        submit.disabled=false;
+        return {plan,summary};
+      }catch(error){preview.textContent=error.message;}
+    }
+    form.oninput=form.onchange=()=>{form.dataset.changed='yes';review();};
+    review();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const result=review();
+      if(!result||!confirm('Merge under '+i.supplier+'? '+result.summary+' · No new payment will be recorded.'))return;
+      submit.disabled=true;
+      let failure;
+      const ok=await Workspace.run(()=>Workspace.recordGroup(result.plan.edits),message=>{failure=message;});
+      if(ok){overview();desk.scrollTop=0;}
+      else {form.querySelector('[role=alert]').textContent=(failure||'Workspace busy.')+' Sync before retrying.';submit.disabled=false;}
+    };
+  }
   function groupButtons(group) {
     const currencies=[...new Set(group.map(x=>x.i.currency))];
     return currencies.map(currency=>{
@@ -266,7 +353,7 @@
       <p>Amounts start at the full outstanding balance. Reduce any amount for a partial payment.</p>
       ${choices.map(({r,i,balance,due},j)=>`<article class="combineLine">
         <label class="packingLink"><input type="checkbox" name="pick" value="${j}">
-        <span><strong>${esc(r.po||i.number)} · ${esc(i.product)}</strong><br>
+        <span><strong>${esc(labelFor(r,i))} · ${esc(i.product)}</strong><br>
         <small>Finished ${esc(i.finished||'unconfirmed')}</small><br>
         Outstanding ${money(balance)} · Due now ${money(due)}</span></label>
         <fieldset disabled hidden><div class="payGrid">${amount('sum'+j,'Apply to this invoice',balance,'required max="'+(balance/100).toFixed(2)+'"')}
@@ -314,7 +401,7 @@
       const result=review();
       if(!result) return;
       const {plan,lines,date}=result;
-      const detail=lines.map(x=>x.r.po+' · '+x.i.product+' · '+money(x.amount)+' → remaining '+money(x.balance-x.amount)).join('\n');
+      const detail=lines.map(x=>labelFor(x.r,x.i)+' · '+x.i.product+' · '+money(x.amount)+' → remaining '+money(x.balance-x.amount)).join('\n');
       if(!confirm('Record '+currency+' '+money(plan.total)+' paid to '+supplier+' on '+date+'?\n'+plan.ref+'\n'+detail)) return;
       submit.disabled=true;
       let failure;
@@ -352,8 +439,9 @@
       ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}${groupButtons(group)}${combinedHistory(group)}
       ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
         const {i,r}=x,idx=rows.indexOf(x);
-        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(r.po||i.number)} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
+        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(labelFor(r,i))} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
         <p>${esc(i.supplier)}${previousNumber(r,i)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
+        ${i.members?`<div class="invoicePreview"><div><b>Merged invoice · ${i.members.length} orders</b>${i.members.map(m=>`<p>${esc(m.po)} · ${esc(m.product)}</p>`).join('')}One shared total and payment history</div></div>`:''}
         <p><b>${!x.balance?'Settled':x.overdue?'Overdue '+money(x.overdue):x.due?'Payment due':x.alert?'Review production / credit terms':'Scheduled'}</b>
         · Due now ${money(x.due)} · Outstanding ${money(x.balance)} · Paid ${money(x.paid)}</p>
         ${x.pending.map(p=>esc(p.kind)+' '+money(p.left)+' · '+esc(p.date==='0000'?'Due on packing':p.date||'On completion')).join('<br>')}
@@ -361,7 +449,7 @@
         ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
         <p>Final balance · ${esc(i.credit||'On completion')}</p>
         ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')}</details>
-        ${button('edit:'+idx,'Edit invoice')} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
+        ${button('edit:'+idx,'Edit invoice')} ${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
       }).join('')}${pendingOrders(pending.get(group[0].i.supplier.trim().toLowerCase())||[],true)}`).join('')}
       ${other.length?`<h3>POs without invoices · ${other.length}</h3>${pendingOrders(other,false)}`:''}`;
   }
@@ -369,7 +457,7 @@
     return orders.map(r=>`<article style="border:1px dashed #c98536;background:#fffbf2">
       <strong>${title(r)}</strong><p><b>Amount unconfirmed</b> · ${esc(r.supplier)} · Excluded from totals</p>
       <p>${esc(orderCheck(r))}</p><p>${timeline(r)}</p>
-      ${matched?'<p>Confirm the invoice amount to combine open invoices in the same currency.</p>':''}
+      ${matched?'<p>Use Merge invoice above for a shared total, or add a separate invoice for an independent balance.</p>':''}
       ${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('');
   }
   const field=(name,label,value='',type='text',extra='required')=>
@@ -377,6 +465,7 @@
   const amount=(name,label,n,extra='required')=>field(name,label,n==null?'':(n/100).toFixed(2),'number','min="0.01" step="0.01" '+extra);
   function editor(r,index=-1,post=false,back='open') {
     editing=true;
+    if(index<0 && merged(r)) return alert('Already included in a merged invoice.');
     const list=invoices(r);
     const number=invoiceNumber(r,list[index]);
     const i=list[index]||{number,id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
@@ -385,7 +474,7 @@
     desk.innerHTML=`<div class="invoiceEditor">
       <div class="invoiceHead">
         <div>${button(back,'← Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
-        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(r.po||number)}</output>${previousNumber(r,i)}</div>
+        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(labelFor(r,i))}</output>${previousNumber(r,i)}</div>
       </div>
       <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
         <p>${esc(i.currency)} ${money(calculate(r,i).balance)} outstanding. Payments cover the earliest scheduled amounts first.</p>
@@ -484,7 +573,7 @@
         }
         const result=calculate(r,next);
         const reference=post?'Payment reference '+next.receipts.at(-1).ref+'\n':'';
-        if(!confirm(reference+`Save ${next.supplier} / ${r.po||next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
+        if(!confirm(reference+`Save ${next.supplier} / ${labelFor(r,next)} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
         const updated=list.slice();
         updated[index<0?list.length:index]=next;
         const payment_plan=JSON.stringify(updated);
@@ -514,12 +603,13 @@
       target.scrollIntoView({block:'center'});
     }
     if(key==='new'&&!desk.open) desk.showModal();
+    if(key==='merge') mergeEditor(rows[n]);
     if(key==='combine') combine(rows[n]);
     if(key==='close') desk.close();
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
     if(key==='add') {
       editing=true;
-      desk.innerHTML=button('open','← Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>button('selected:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
+      desk.innerHTML=button('open','← Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>merged(r)?'':button('selected:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
     }
     if(key==='selected') editor(records[n],-1,false,'add');
     if(key==='new') editor(records[n],-1,false,e.currentTarget===bar?'close':'open');
@@ -542,7 +632,7 @@
   desk.onclose=()=>{editing=false;desk.replaceChildren();};
   let day=today();
   setInterval(()=>{if(active && day!==today()){day=today();refresh(records);}},60000);
-  window.Payments={refresh,unpaid:r=>invoices(r).some(i=>calculate(r,i).balance>0),
+  window.Payments={refresh,unpaid:r=>linked(r)?!rows.some(x=>x.r.id===linked(r)&&x.i.members?.some(m=>m.id===r.id)&&!x.balance):invoices(r).some(i=>calculate(r,i).balance>0),
     clear(){active=false;records=[];rows=[];missing=[];bar.replaceChildren();desk.close();desk.replaceChildren();}};
 })();
 
