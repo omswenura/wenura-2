@@ -223,3 +223,33 @@
  .planNumbers b{font-size:14px}
 }
 @media(max-width:420px){.planNumbers{display:block}.planNumbers>div{display:flex;align-items:center;justify-content:space-between;gap:6px}}
+
+/* Supplier headers remain distinct from individual invoice rows. */
+#paymentDesk .planView .planSupplier {margin:0 0 15px;box-shadow:0 3px 8px #1634490b}
+#paymentDesk .planView .planSupplier>summary {
+  background:linear-gradient(105deg,#112e47,#19465a);color:#fff;
+  border-left:5px solid #43cfb6;padding:13px 16px;gap:14px
+}
+#paymentDesk .planView .planSupplier>summary:hover {background:#195268}
+#paymentDesk .planView .planSupplier>summary:focus-visible {outline:3px solid #7df1db;outline-offset:-4px}
+#paymentDesk .planView .planSupplier>summary h3 {
+  color:white;font-size:18px;font-weight:750;line-height:1.3;letter-spacing:0;overflow-wrap:anywhere
+}
+#paymentDesk .planView .planSupplier>summary small {color:#d2e6ed;margin-top:3px}
+#paymentDesk .planView .planSupplier>summary>span:first-child small {
+  display:inline-block;padding:2px 8px;border-radius:6px;background:#ffffff18;color:#e0faf5;font-weight:600
+}
+#paymentDesk .planView .planSupplier>summary .billAmount {
+  color:white;font-size:16px;line-height:1.3;border-left:1px solid #ffffff38;padding-left:16px;max-width:44%
+}
+#paymentDesk .planView .planSupplier>summary:after {
+  display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#ffffff1c;color:white;flex:none
+}
+#paymentDesk .planSupplier>.supplierBody>small:first-child {margin:0;padding:10px 17px;background:#eef5f7;color:#30566b}
+@media(max-width:570px){
+  #paymentDesk .planView .planSupplier>summary {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:12px}
+  #paymentDesk .planView .planSupplier>summary h3 {font-size:16px}
+  #paymentDesk .planView .planSupplier>summary:after {grid-column:2;grid-row:1}
+  #paymentDesk .planView .planSupplier>summary .billAmount {grid-column:1/-1;text-align:left;border:none;padding:0;max-width:none;font-size:14px}
+  #paymentDesk .planView .planSupplier>summary .billAmount small {display:inline;margin-left:8px}
+}
