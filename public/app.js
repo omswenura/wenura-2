@@ -132,6 +132,7 @@ function bindSeriesForm(form, category, record) {
   update(category);
   return {
     update,
+    updateRows,
     read() {
       if (section.disabled) return [];
       return [...list.children].map(row => ({
@@ -478,6 +479,135 @@ function dashboard(){
   </div>`;
 
 }
+function bindPreviousProduct(form, record, series, updatePackaging, updateStickerEstimate) {
+  const model = form.elements.poModelCode;
+  const flag = form.elements.previouslyProduced;
+  const mode = form.querySelector('#seriesMode');
+  const panel = form.querySelector('#previousProduct');
+  const picker = panel.querySelector('select');
+  const status = panel.querySelector('p');
+  const list = form.querySelector('#seriesItems');
+  const custom = form.querySelector('#customPackagingDetails');
+  const copied = new Map();
+  const edited = new WeakSet();
+  let savedRows, source, options = [];
+  const isSeries = () => !form.querySelector('#seriesSetup').disabled;
+  const key = value => String(value || '').trim().toUpperCase().replace(/ +/g, ' ');
+
+  form.addEventListener('input', ({target}) => {
+    edited.add(target);
+    copied.delete(target);
+    if (list.contains(target)) savedRows = null;
+  });
+  list.addEventListener('click', e => { if (e.target.closest('button')) savedRows = null; });
+  form.querySelector('#addSeriesItem').addEventListener('click', () => { savedRows = null; });
+
+  function reset() {
+    for (const [input, value] of copied) input.value = value;
+    copied.clear();
+    if (savedRows) {
+      list.replaceChildren(...savedRows);
+      series.updateRows();
+    }
+    savedRows = source = null;
+    updatePackaging();
+    updateStickerEstimate();
+    form.elements.spec_product_type?.dispatchEvent(new Event('change'));
+  }
+  function put(input, value) {
+    if (!input || edited.has(input) || value == null || value === '') return;
+    if (record && input.value) return;
+    if (input.tagName === 'SELECT' && ![...input.options].some(o => o.value === value)) return;
+    copied.set(input, input.value);
+    input.value = value;
+  }
+  function apply(choice) {
+    reset();
+    const {po, item} = choice;
+    source = po;
+    const fields = form.elements;
+    for (const field of ['brand','supplier','moq','manufacturingCountry','destination','productionDate']) {
+      put(fields[field], po[field]);
+    }
+    put(fields.currency, po.currency);
+    const sameCurrency = fields.currency.value === po.currency;
+    if (sameCurrency) put(fields.unitPrice, item?.unit_price ?? po.unitPrice);
+    const style = item?.packaging || po.packagingDetails;
+    if (style && !edited.has(custom) && !edited.has(fields.packagingDetails)) {
+      put(fields.packagingDetails, packagingStyles.includes(style) ? style : 'custom');
+      if (fields.packagingDetails.value === 'custom') put(custom, style);
+    }
+    updatePackaging();
+    for (const input of form.querySelectorAll('#setupSpecifications [name^="spec_"]')) {
+      put(input, po[input.name]);
+    }
+    fields.spec_product_type?.dispatchEvent(new Event('change'));
+    if (isSeries() && !record && ![...list.querySelectorAll('[data-item-field]')].some(el => el.value)) {
+      savedRows = [...list.children];
+      list.innerHTML = po.series_items.map(row => seriesItemRow({
+        ...row, quantity:null, unit_price:sameCurrency ? row.unit_price : null
+      })).join('');
+      series.updateRows();
+      updateStickerEstimate();
+    }
+    form.dataset.changed = 'true';
+    status.textContent = 'Loaded from ' + po.po + '. Review prices and enter the new quantity and deadline.' +
+      (sameCurrency ? '' : ' Prices were skipped because the currencies differ.');
+  }
+  function lookup() {
+    reset();
+    panel.hidden = flag.value !== 'yes';
+    if (panel.hidden) return;
+    const category = record?.template || form.elements.template.value;
+    const requested = key(model.value);
+    options = [];
+    for (const po of state.records) {
+      if (po.id === record?.id || po.template !== category || po.archived_at) continue;
+      const rows = po.series_items || [];
+      const add = (name, item) => {
+        if (key(name) && (!requested || key(name) === requested)) options.push({po,item,name});
+      };
+      if (isSeries()) {
+        if (rows.length) add(po.name);
+      } else if (rows.length) rows.forEach(item => add(item.model,item));
+      else add(po.name);
+    }
+    picker.replaceChildren(new Option('Choose a previous order…',''), ...options.map(({po,name},i) =>
+      new Option([name,po.po,po.supplier].filter(Boolean).join(' · '), String(i))));
+    picker.disabled = !options.length;
+    status.textContent = !options.length ? 'No matching saved product in this workflow. Enter the details manually.' :
+      requested ? 'Select the order to copy details from.' : 'Enter a model or series name, or choose a previous order.';
+    if (requested && options.length === 1) {
+      picker.value = '0';
+      apply(options[0]);
+    }
+  }
+  picker.addEventListener('change', () => {
+    if (picker.value === '') return lookup();
+    const choice = options[Number(picker.value)];
+    if (!key(model.value)) {
+      model.value = choice.name;
+      model.dispatchEvent(new Event('input'));
+      picker.value = String(options.findIndex(o => o.po === choice.po && o.item === choice.item));
+    }
+    apply(choice);
+  });
+  flag.addEventListener('change', lookup);
+  mode.addEventListener('change', lookup);
+  if (!record) form.elements.template.addEventListener('change', lookup);
+  model.addEventListener('input', () => { if (flag.value === 'yes') lookup(); });
+  return fields => {
+    if (record || !source || fields.currency !== source.currency) return;
+    for (const k of [...packagingCostFields.map(([key]) => key), 'packaging_design','packaging_weight',
+      'packaging_paper','packaging_uv','packaging_embossing','packaging_printing','packaging_hook']) {
+      if (source[k] != null) (fields.packaging ??= {})[k] = source[k];
+    }
+    if (source.template === 'tws' && source.spec_silicone_cover_price != null) {
+      (fields.specifications ??= {}).spec_silicone_cover_price = source.spec_silicone_cover_price;
+    }
+  };
+}
+
 function setup(templateId,record=null){
   highlightNavigation(record?.template || templateId);
   state.view = 'setup';
@@ -490,6 +620,9 @@ function setup(templateId,record=null){
   <label id="seriesModeLabel">Order type<select id="seriesMode"><option value="single">Single product</option><option value="series" ${record?.series_items?.length ? 'selected' : ''}>Product series</option></select></label>
   <label><span id="orderNameLabel">Model number (required)</span><input name="poModelCode" autocomplete="off" spellcheck="false" autocorrect="off" value="${esc(record?.name||'')}" maxlength="120" placeholder="e.g. AC10"></label>
   <label>Previously produced?<select name="previouslyProduced"><option value="no" ${record?.previouslyProduced!=='yes'?'selected':''}>No / not confirmed</option><option value="yes" ${record?.previouslyProduced==='yes'?'selected':''}>Yes — produced previously</option></select></label>
+  <div class="spec-section wide-field" id="previousProduct" hidden>
+    <label>Previous purchase order<select></select></label><p role="status"></p>
+  </div>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':''}</small></label>
   <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
@@ -624,6 +757,7 @@ function setup(templateId,record=null){
     form.elements.template.addEventListener('change', refreshNumber);
     refreshNumber();
   }
+  const copyPreviousCosts = bindPreviousProduct(form, record, series, updatePackaging, updateStickerEstimate);
   form.onsubmit = event => {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
@@ -648,6 +782,7 @@ function setup(templateId,record=null){
     }
     if (values.packagingDetails === 'custom') values.packagingDetails = customPackaging.value;
     const fields = WenuraAPI.fields(values);
+    copyPreviousCosts(fields);
     feedback.hidden = true;
     const items = series.read();
     const seriesError = WenuraSeries.validate(values.template, fields.name, items);
