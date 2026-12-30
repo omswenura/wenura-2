@@ -676,6 +676,18 @@ function setup(templateId,record=null){
     });
   };
 }
+function markSection(record, group) {
+  if (Workspace.busy || !Workspace.canQueue || current()?.id !== record.id) return;
+  const pending = group.steps.filter(step => !current().done[step.id]);
+  if (!pending.length || !window.confirm(
+    `${record.po} · ${group.title}\nMark all ${pending.length} remaining steps in this section as complete?\nOnly confirm if you have completed the work.`
+  )) return;
+  void Workspace.run(() => Workspace.enqueue(pending.map(step => ({
+    kind: 'step', id: crypto.randomUUID(),
+    command: { action: 'set_step', po_id: record.id, step_id: step.id, marked: true, expected_marked: false }
+  }))));
+}
+
 function renderWorkflowTasks(record, item = progress(record)) {
   const remainingOnly = state.workflowFilter === 'remaining';
   $('workflowExtras').hidden = remainingOnly;
@@ -688,15 +700,23 @@ function renderWorkflowTasks(record, item = progress(record)) {
   const costStorage = $('workflowCostStorage');
   // Keep the form and any unsaved inputs when the workflow steps are refreshed or filtered.
   costStorage.append(costSection);
-  $('workflowTasks').innerHTML = groups.length ? groups.map(({ title, start, end, steps }) => `
+  $('workflowTasks').innerHTML = groups.length ? groups.map(({ title, start, end, steps }, index) => {
+    const count = steps.filter(step => !record.done[step.id]).length;
+    return `
     <section class="workflow-group"><header>${start === 'other' ? '' : `<span>${String(start).padStart(2,'0')}–${String(end).padStart(2,'0')}</span>`}
-      <h2>${esc(title)}</h2>${remainingOnly ? `<small>${steps.length} remaining</small>` : ''}</header>
+      <h2>${esc(title)}</h2><small>${count ? count + ' remaining' : '✓ Complete'}</small>
+      ${count ? `<button type="button" class="secondary" data-mark-section="${index}"
+        aria-label="Mark all remaining steps in ${esc(title)}" ${Workspace.canQueue ? '' : 'disabled'}>Mark all</button>` : ''}</header>
       ${packagingGroup?.start === start ? packagingSelections(record) : ''}
       ${steps.map(step => `<label class="step ${record.done[step.id] ? 'complete' : ''}">
         <input type="checkbox" data-step="${esc(step.id)}" ${Workspace.canQueue ? '' : 'disabled'} ${record.done[step.id] ? 'checked' : ''}>
         <span class="step-number">${String(step.number).padStart(2,'0')}</span>
         <span>${esc(step.label)}${step.label === stickerStepLabel ? `<small class="sticker-estimate">${esc(stickerEstimate(record.quantity, record.series_items?.map(item => item.quantity)))}</small>` : ''}${record.template === 'charger' && step.number === 14 ? '<small>Sticker work starts after supplier confirmation and can run in parallel.</small>' : ''}${record.template === 'charger' && step.number === 28 ? '<small>Company-supplied packaging must arrive before manufacturing completion.</small>' : ''}</span>
-      </label>`).join('')}</section>`).join('') : '<p class="workflow-empty">All workflow tasks are checked.</p>';
+      </label>`).join('')}</section>`;
+  }).join('') : '<p class="workflow-empty">All workflow tasks are checked.</p>';
+  for (const button of $('workflowTasks').querySelectorAll('[data-mark-section]')) {
+    button.onclick = () => markSection(record, groups[button.dataset.markSection]);
+  }
   if (!remainingOnly) {
     if (!packagingGroup) $('workflowTasks').insertAdjacentHTML('afterbegin', '<section class="packaging-selections" id="packagingSelections"><h3>Packaging selections</h3></section>');
     $('packagingSelections').append(costSection);
