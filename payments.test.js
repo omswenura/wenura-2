@@ -155,7 +155,10 @@ test('one confirmed invoice and one pending PO appear together without adding a 
   const invoice={...i,id:'one',supplier,product:'A',number:'1'};
   window.Payments.refresh([{...r,po:'PO1',supplier,payment_plan:JSON.stringify([invoice])},{...r,po:'PO4',supplier,name:'B'}]);
   await bar.onclick({target:{closest:()=>({dataset:{pay:'open'}})}});
-  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*PO1 · A[^]*PO4 · B[^]*Amount unconfirmed/);
+  assert.match(desk.innerHTML,/id="planSearch"/);
+  assert.match(desk.innerHTML,/id="planFilter"/);
+  assert.equal(desk.innerHTML.match(/class="planFigures"/g).length,1);
+  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*<b>A<\/b><small>PO1<\/small>[^]*PO4 · B[^]*Amount unconfirmed/);
   assert.doesNotMatch(desk.innerHTML,/data-pay="combine:|POs without invoices ·/);
 });
 
@@ -178,4 +181,14 @@ test('merged invoice keeps one shared total, history and settlement for both ord
   assert.throws(()=>make({...second,supplier:'Other'}));
   assert.throws(()=>make({...second,...result.edits[1].fields}));
   assert.equal(make({...second,payment_plan:JSON.stringify([{...invoice,receipts:[{amount:100,ref:'three'}]}])}).paid,2500100);
+});
+
+test('search finds the second merged PO and respects invoice status',()=>{
+  const {planMatch}=require('./public/payments');
+  const match=(mode,q)=>planMatch('Supplier A','PO1 Model A PO4 Model B','due',mode,q);
+  assert.ok(match('open',' po4 '));
+  assert.ok(match('due','model b'));
+  assert.ok(match('all','supplier a'));
+  assert.ok(!match('paid','PO4'));
+  assert.ok(!match('all','PO9'));
 });

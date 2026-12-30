@@ -168,3 +168,58 @@
 #paymentDesk .combineLine input[type=checkbox] {width:20px;height:20px;accent-color:#08776e}
 #paymentDesk [data-pay^="combine:"] {color:white;background:#126963;border:none}
 #paymentDesk .invoiceActions button:disabled {opacity:.5}
+
+#paymentDesk:has(.planView){padding:0;background:#f5f8fa;width:min(820px,96vw);max-height:92dvh;box-shadow:0 24px 90px #102d4260}
+.planView{font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;color:#143246}
+.planView small{display:block;font-size:12px;color:#526b79;font-weight:400}
+.planTop,.planCaption,.planFoot,.billActions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.planTop{background:linear-gradient(110deg,#112f46,#115b60);padding:18px 24px;color:white}
+.planTop small{color:#bce5df}
+#paymentDesk .planTop h2{color:white;font-size:22px;letter-spacing:-.6px;margin:2px 0}
+#paymentDesk .planTop button{background:#ffffff14;color:white;border:1px solid #ffffff50}
+.planContent{padding:18px 22px}
+.planFigures,#paymentDesk .planSupplier{background:white;border:1px solid #d9e4ea;border-radius:14px;overflow:hidden;margin:0 0 9px}
+.planFigures{padding:14px 18px}
+.planCaption{font-size:13px;color:#385669}
+.planMeter{height:5px;border-radius:9px;overflow:hidden;background:#e2ecf0;margin:12px 0}
+.planMeter i{display:block;background:#138979;height:100%}
+.planNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px;color:#506976;gap:8px}
+.planNumbers b{display:block;font-size:clamp(15px,2vw,21px);color:#132f45;letter-spacing:-.4px}
+.planFigures .planNumbers div:first-child b{color:#ae4318}
+.planFigures .planNumbers div:last-child b{color:#087366}
+.planTools{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin:20px 0 16px}
+#paymentDesk .planTools :is(input,select,button){min-width:0;width:100%;height:39px;padding:0 12px;border:1px solid #cfdee5;background:white;border-radius:9px;color:#18374a;font-size:13px;margin:0}
+#paymentDesk .planView :is([data-pay=add],[data-pay^="post:"]){background:#086d64;color:white;border-color:#086d64}
+.planContent>.planCaption{padding:0 3px 8px}
+#paymentDesk .planView :is(.planSupplier,.planBill)>summary{display:flex;align-items:center;gap:12px;list-style:none;padding:14px 16px;color:#173447}
+#paymentDesk .planView :is(.planSupplier,.planBill)>summary:hover{background:#f0f8f7}
+.planView :is(.planSupplier,.planBill)>summary:after{content:'›';font-size:20px;color:#497079;line-height:1}
+.planView :is(.planSupplier,.planBill)[open]>summary:after{transform:rotate(90deg)}
+.planView summary>span:first-child{flex:1;min-width:0}
+#paymentDesk .planSupplier h3{margin:0;font-size:15px}
+.billAmount{text-align:right;font-weight:700}
+#paymentDesk .planBill{margin:0;border-top:1px solid #e4ebee}
+.planTag{font-size:11px;font-weight:700;padding:4px 9px;border-radius:16px;background:#eaf1f9;color:#325581}
+.planTag.tone0{background:#fee9e7;color:#a42c2a}
+.planTag.tone1,.planTag.tone2{background:#fff0d9;color:#95500c}
+.planTag.tone4{background:#ddf6ec;color:#076756}
+.billBody{padding:14px 16px;background:#f7fafb}
+.billBody .planNumbers b{font-size:15px}
+.billActions{justify-content:start;gap:6px}
+#paymentDesk .planView button{font-size:12px;border-radius:8px;padding:9px 12px}
+#paymentDesk .supplierBody>:is(button,small,details:not(.planBill)){margin:6px 16px 10px}
+#paymentDesk .planView [hidden]{display:none!important}
+.planFoot{margin-top:14px}
+@media(max-width:570px){
+ .planContent,.planTop{padding:12px}
+ #paymentDesk .planTop h2{font-size:17px}
+ .planFigures{padding:11px}
+ .planTools{grid-template-columns:1fr auto}
+ .planTools input{grid-column:1/-1}
+ #paymentDesk .planView .planBill>summary{display:grid;grid-template-columns:1fr auto auto;gap:5px;padding:12px}
+ .planBill>summary>.planTag{grid-row:2;justify-self:start}
+ .planBill>summary>.billAmount{grid-row:1/3;grid-column:2}
+ .planBill>summary:after{grid-row:1/3;grid-column:3}
+ .planNumbers b{font-size:14px}
+}
+@media(max-width:420px){.planNumbers{display:block}.planNumbers>div{display:flex;align-items:center;justify-content:space-between;gap:6px}}

@@ -191,7 +191,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={planMatch,mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -414,44 +414,109 @@
       }
     };
   }
+  function planFigures(items) {
+    return [...byCurrency(items)].map(([currency,t])=>{
+      const total=t.paid+t.balance;
+      if(!Number.isSafeInteger(total)) throw Error('Total exceeds supported range.');
+      const percent=total?100*t.paid/total:0;
+      return `<section class="planFigures">
+        <div class="planCaption"><strong>${esc(currency)} · All invoices</strong><span>${money(total)} invoiced</span></div>
+        <div class="planMeter" aria-hidden="true"><i style="width:${percent}%"></i></div>
+        <div class="planNumbers"><div>Due now<b>${money(t.due)}</b></div><div>Outstanding<b>${money(t.balance)}</b></div><div>Paid<b>${money(t.paid)}</b></div></div>
+      </section>`;
+    }).join('');
+  }
+  const planStatus=x=>!x.balance?'Settled':x.overdue?'Overdue':x.due?'Due now':x.alert?'Review':'Scheduled';
+  const planRank=x=>!x.balance?4:x.overdue?0:x.due?1:x.alert?2:3;
+  function invoiceLine(x) {
+    const {i,r}=x,idx=rows.indexOf(x);
+    const status=planStatus(x);
+    const search=[r.po,i.number,i.product,...(i.members||[]).flatMap(m=>[m.po,m.product])].join(' ');
+    return `<details class="planBill" id="payInvoice${idx}" data-find="${esc(search)}" data-state="${x.due?'due':x.balance?'open':'paid'}">
+      <summary><span><b>${esc(i.product)}${i.members?' · '+i.members.length+' POs':''}</b><small>${esc(labelFor(r,i))}</small></span>
+        <span class="planTag tone${planRank(x)}">${status}</span>
+        <span class="billAmount">${esc(i.currency)} ${money(x.due||x.balance||x.paid)}<small>${x.due?'Due now':x.balance?'Outstanding':'Paid'}</small></span></summary>
+      <div class="billBody">
+        ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${esc(m.po)} · ${esc(m.product)}</p>`).join('')}`:''}
+        <div class="planNumbers"><div>Invoiced<b>${money(i.total)}</b></div><div>Paid<b>${money(x.paid)}</b></div><div>Outstanding<b>${money(x.balance)}</b></div></div>
+        ${x.overdue?`<p>Overdue · ${esc(i.currency)} ${money(x.overdue)}</p>`:''}
+        <div class="billActions">${x.balance?button('post:'+idx,'Record payment'):''}${button('edit:'+idx,'Edit invoice')}${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''}</div>
+        <details><summary>Payment schedule & history</summary>
+          ${x.pending.map(p=>`<p>${esc(p.kind)} · ${money(p.left)} remaining · ${esc(p.date==='0000'?'Due on packing':p.date||'On completion')}</p>`).join('')}
+          ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
+          <p>Final balance · ${esc(i.credit||'On completion')}${previousNumber(r,i)}</p>
+          ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')||'No payments recorded'}
+        </details>
+        <details><summary>Production timeline</summary><p>Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}</details>
+      </div></details>`;
+  }
+  function planMatch(supplier,parts,state,mode,q) {
+    return (mode==='all'||state===mode||(mode==='open'&&state==='due')) &&
+      (supplier+' '+parts).toLowerCase().includes(q.trim().toLowerCase());
+  }
   function overview() {
     editing=false;
     const groups=new Map();
-    for(const row of rows) {
-      const key=row.i.supplier.trim().toLowerCase();
-      if(!groups.has(key)) groups.set(key,[]);
-      groups.get(key).push(row);
+    function supplier(name) {
+      const key=(name||'').trim().toLowerCase();
+      if(!groups.has(key)) groups.set(key,{name:name||'Supplier missing',items:[],pending:[]});
+      return groups.get(key);
     }
-    const pending=new Map(),other=[];
-    for(const r of missing) {
-      const name=(r.supplier||'').trim().toLowerCase();
-      if(!name||!groups.has(name)) {other.push(r);continue;}
-      if(!pending.has(name)) pending.set(name,[]);
-      pending.get(name).push(r);
+    rows.forEach(x=>supplier(x.i.supplier).items.push(x));
+    missing.forEach(r=>supplier(r.supplier).pending.push(r));
+    const priority=g=>Math.min(g.pending.length?2:5,...g.items.map(planRank));
+    const ordered=[...groups.values()].sort((a,b)=>priority(a)-priority(b)||a.name.localeCompare(b.name));
+    const alerts=localStorage.getItem('supplierAlerts')==='on';
+    const lastSearch=desk.querySelector?.('#planSearch')?.value||'';
+    const lastFilter=desk.querySelector?.('#planFilter')?.value||'all';
+    desk.innerHTML=`<div class="planView">
+      <div class="planTop"><div><small>${today()} · Sri Lanka</small><h2>Purchasing payment plan</h2></div>${button('close','Close')}</div>
+      <div class="planContent">
+      ${Workspace.connected?'':'<p role="alert">Offline · Partial records only. Sync before paying.</p>'}
+      ${planFigures(rows)}
+      <small>Outstanding includes amounts due now. ${missing.length?missing.length+' PO'+(missing.length===1?'':'s')+' without invoices excluded.':''}</small>
+      <div class="planTools"><input id="planSearch" type="search" aria-label="Search suppliers, POs or products" placeholder="Search supplier, PO or product" value="${esc(lastSearch)}">
+        <select id="planFilter" aria-label="Filter invoices"><option value="all">All invoices</option><option value="due">Due now</option><option value="open">Outstanding</option><option value="paid">Settled</option><option value="missing">Missing invoices</option></select>
+        ${button('add','+ Add invoice')}</div>
+      <div class="planCaption"><b>Suppliers · ${groups.size}</b><small>Overdue first</small></div>
+      ${ordered.map(({name,items,pending})=>{
+        const totals=[...byCurrency(items)];
+        const count=items.length;
+        return `<details class="planSupplier" data-supplier="${esc(name)}" ${groups.size===1?'open':''}>
+          <summary><span><h3>${esc(name)}</h3><small>${count} invoice${count===1?'':'s'}${pending.length?' · '+pending.length+' missing':''}</small></span>
+          ${groups.size===1?'':`<span class="billAmount">${totals.map(([c,t])=>esc(c)+' '+money(t.balance)).join('<br>')}<small>${count?'Outstanding':''}</small></span>`}</summary>
+          <div class="supplierBody">
+          ${groups.size>1?totals.map(([c,t])=>`<small>${esc(c)} · Due now ${money(t.due)} · Paid ${money(t.paid)}</small>`).join('<br>'):''}
+          ${groupButtons(items)}${combinedHistory(items)}
+          ${items.sort((a,b)=>planRank(a)-planRank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(invoiceLine).join('')}
+          ${pending.map(r=>`<details class="planBill" data-find="${title(r)}" data-state="missing"><summary><span><b>${title(r)}</b></span><span class="planTag tone2">Amount unconfirmed</span></summary>${pendingOrders([r],!!count)}</details>`).join('')}
+          </div></details>`;
+      }).join('')}
+      <p id="planEmpty" ${groups.size?'hidden':''}>${groups.size?'No matching invoices.':'No orders to display.'}</p>
+      <div class="planFoot"><small>Totals cover all recorded invoices. Sync before paying.</small>${button('notify',alerts?'Disable desktop alerts':'Enable desktop alerts')}</div>
+      </div></div>`;
+    const input=desk.querySelector('#planSearch'),select=desk.querySelector('#planFilter');
+    if(!input||!select) return;
+    select.value=lastFilter;
+    function filter() {
+      const q=input.value.trim().toLowerCase(),mode=select.value;
+      let visible=0;
+      for(const group of desk.querySelectorAll('.planSupplier')) {
+        let matches=0;
+        for(const bill of group.querySelectorAll('.planBill')) {
+          const state=bill.dataset.state;
+          const hit=planMatch(group.dataset.supplier,bill.dataset.find,state,mode,q);
+          bill.hidden=!hit;
+          if(hit) matches++;
+        }
+        group.hidden=!matches;
+        group.open=!!matches&&(groups.size===1||!!q||mode!=='all');
+        visible+=matches;
+      }
+      desk.querySelector('#planEmpty').hidden=!!visible;
     }
-    const rank=x=>!x.balance?3:x.due?0:x.alert?1:2;
-    desk.innerHTML=`<header>${button('close','Close')}<h2>Purchasing payment plan</h2></header>
-      <p>${today()} · Sri Lanka · ${Workspace.connected?'Last synced records':'Offline · partial records only'}</p>
-      <article><b>All recorded invoices</b>${chart(rows)}
-      Outstanding includes future payments. Totals exclude unentered invoices. Sync before paying.</article>
-      ${button('add','+ Add invoice')} ${button('notify',localStorage.getItem('supplierAlerts')==='on'?'Disable desktop alerts':'Enable desktop alerts')}
-      <p>Daily alerts while open. Confirm each finish date for payment order. Credit balances follow the agreed due date.</p>
-      ${[...groups.values()].map(group=>`<h3>${esc(group[0].i.supplier)}</h3>${chart(group)}${groupButtons(group)}${combinedHistory(group)}
-      ${group.sort((a,b)=>rank(a)-rank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(x=>{
-        const {i,r}=x,idx=rows.indexOf(x);
-        return `<article tabindex="-1" id="payInvoice${idx}"><strong>${esc(labelFor(r,i))} · ${esc(i.product)} · ${esc(i.currency)} ${money(i.total)}</strong>
-        <p>${esc(i.supplier)}${previousNumber(r,i)} · Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}
-        ${i.members?`<div class="invoicePreview"><div><b>Merged invoice · ${i.members.length} orders</b>${i.members.map(m=>`<p>${esc(m.po)} · ${esc(m.product)}</p>`).join('')}One shared total and payment history</div></div>`:''}
-        <p><b>${!x.balance?'Settled':x.overdue?'Overdue '+money(x.overdue):x.due?'Payment due':x.alert?'Review production / credit terms':'Scheduled'}</b>
-        · Due now ${money(x.due)} · Outstanding ${money(x.balance)} · Paid ${money(x.paid)}</p>
-        ${x.pending.map(p=>esc(p.kind)+' '+money(p.left)+' · '+esc(p.date==='0000'?'Due on packing':p.date||'On completion')).join('<br>')}
-        <details><summary>Schedule & payment history</summary>
-        ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
-        <p>Final balance · ${esc(i.credit||'On completion')}</p>
-        ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')}</details>
-        ${button('edit:'+idx,'Edit invoice')} ${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''} ${x.balance?button('post:'+idx,'Record payment'):''}</article>`;
-      }).join('')}${pendingOrders(pending.get(group[0].i.supplier.trim().toLowerCase())||[],true)}`).join('')}
-      ${other.length?`<h3>POs without invoices · ${other.length}</h3>${pendingOrders(other,false)}`:''}`;
+    input.oninput=select.onchange=filter;
+    filter();
   }
   function pendingOrders(orders,matched) {
     return orders.map(r=>`<article style="border:1px dashed #c98536;background:#fffbf2">
@@ -599,7 +664,9 @@
       overview();
       desk.showModal();
       const target=document.getElementById('payInvoice'+n);
-      target.focus();
+      target.closest('.planSupplier').open=true;
+      target.open=true;
+      target.querySelector('summary').focus();
       target.scrollIntoView({block:'center'});
     }
     if(key==='new'&&!desk.open) desk.showModal();
