@@ -54,6 +54,29 @@
   function totals(rows) {
     return [...byCurrency(rows)].map(([c,t])=>c+' · Due now '+money(t.due)+' · Outstanding '+money(t.balance)+' · Paid '+money(t.paid)).join(' / ');
   }
+  function referenceCode(record,invoice) {
+    const saved=invoice.paymentCode?.trim();
+    if(saved) return saved;
+    const product=invoice.product?.trim()||'';
+    const items=record.series_items||[];
+    if(items.length) {
+      const codes=[...new Set(items.filter(item=>[item.sku,item.model].some(v=>v?.trim().toLowerCase()===product.toLowerCase()))
+        .map(item=>item.sku?.trim()).filter(Boolean))];
+      return codes.length===1?codes[0]:record.name?.trim()||'';
+    }
+    return record.sku?.trim() || (/^[\p{L}\d._+/-]+$/u.test(product)&&/\d/.test(product)?product:'');
+  }
+  function paymentReference(record,code,date) {
+    if(!code?.trim()) throw Error('Enter the product code or series.');
+    if(!/^\d{4}-\d\d-\d\d$/.test(date)||isNaN(Date.parse(date))||!new Date(date).toISOString().startsWith(date+'T')||date>today())
+      throw Error('Select a valid payment date up to today.');
+    if(!record.po?.trim()) throw Error('A PO number is required.');
+    const used=new Set(invoices(record).flatMap(item=>item.receipts.map(p=>p.ref)));
+    const prefix=code.trim()+' / '+date+' / '+record.po+' / ';
+    let n=1;
+    while(used.has(prefix+String(n).padStart(2,'0'))) n++;
+    return prefix+String(n).padStart(2,'0');
+  }
   function paymentSplit(total, amounts, receipts) {
     const value=cents(total);
     const planned=amounts.reduce((sum,n)=>sum+(n?cents(n):0),0);
@@ -73,7 +96,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -192,6 +215,7 @@
     const list=invoices(r);
     const number=invoiceNumber(r,list[index]);
     const i=list[index]||{number,id:crypto.randomUUID(),supplier:r.supplier,product:r.name,currency:r.currency,parts:[],receipts:[],link:!list.length&&!r.series_items?.length};
+    const code=post?referenceCode(r,i):'';
     const deposit=i.parts.find(p=>p.kind==='Deposit');
     desk.innerHTML=`<div class="invoiceEditor">
       <div class="invoiceHead">
@@ -201,7 +225,10 @@
       <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
         <p>${esc(i.currency)} ${money(calculate(r,i).balance)} outstanding. Payments cover the earliest scheduled amounts first.</p>
         <div class="payGrid">${amount('paid','Amount paid')}${field('date','Payment date',today(),'date','required max="'+today()+'"')}
-        ${field('ref','Payment reference')}</div></section>`:`
+        </div>
+        ${code?'':field('paymentCode','Product code or series (saved for this invoice)')}
+        <div class="invoicePreview" style="margin:14px 0 0"><div>Payment reference · Automatic
+        <b><output id="paymentReference" aria-live="polite"></output></b></div></div></section>`:`
         <section><h3><span>01</span> Invoice details</h3>
           <div class="payGrid identity">${field('supplier','Supplier',i.supplier)}${field('product','Product / model',i.product)}
           <label>Currency<select name="currency" required ${i.receipts.length?'disabled':''}>
@@ -250,6 +277,15 @@
       i.parts.filter(p=>p.kind!=='Deposit').forEach(add);
       form.oninput=preview;
       preview();
+    } else {
+      const display=form.querySelector('#paymentReference');
+      const updateReference=()=>{
+        try {
+          display.textContent=paymentReference(r,code||form.elements.paymentCode.value,form.elements.date.value);
+        } catch(error) { display.textContent=error.message; }
+      };
+      form.oninput=form.onchange=updateReference;
+      updateReference();
     }
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -259,11 +295,14 @@
       try {
         const next=structuredClone(i);
         if(post) {
-          if(!get('ref')||i.receipts.some(p=>p.ref===get('ref'))) throw Error('Enter a unique payment reference for this invoice.');
-          next.receipts.push({amount:cents(get('paid')),date:get('date'),ref:get('ref')});
+          const identifier=code||get('paymentCode');
+          const ref=paymentReference(r,identifier,get('date'));
+          if(!code) next.paymentCode=identifier;
+          next.receipts.push({amount:cents(get('paid')),date:get('date'),ref});
         } else {
           for(const k of ['supplier','product','currency','expected','finished','credit']) next[k]=get(k);
           if(i.receipts.length) next.currency=i.currency;
+          if(next.product!==i.product) delete next.paymentCode;
           next.number=number;
           if(!next.supplier||!next.number||!next.product) throw Error('Supplier, invoice number and product are required.');
           if(duplicateInvoice(rows,r,next)) throw Error('Invoice already recorded for this supplier. For another product on this PO, enter its distinct model.');
@@ -278,7 +317,8 @@
           fd.getAll('partial').forEach((v,j)=>next.parts.push({kind:'Production',amount:cents(v),date:fd.getAll('when')[j]}));
         }
         const result=calculate(r,next);
-        if(!confirm(`Save ${next.supplier} / ${next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
+        const reference=post?'Payment reference '+next.receipts.at(-1).ref+'\n':'';
+        if(!confirm(reference+`Save ${next.supplier} / ${next.number} / ${next.product}? Remaining ${next.currency} ${money(result.balance)}`)) return;
         const updated=list.slice();
         updated[index<0?list.length:index]=next;
         const payment_plan=JSON.stringify(updated);

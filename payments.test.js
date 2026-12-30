@@ -76,3 +76,20 @@ test('scheduled instalments do not count as money paid',()=>{
   assert.deepEqual(paymentSplit('100',[''],[]),[0,10000,10000]);
   assert.throws(()=>paymentSplit('100',['70','31'],[]));
 });
+
+test('automatic references use SKU, series, payment date and a PO-wide sequence',()=>{
+  const {referenceCode,paymentReference}=require('./public/payments');
+  const record={po:'TWS-2026-0001',name:'AC Series',series_items:[{model:'Mini',sku:'AC-10'}]};
+  assert.equal(referenceCode(record,{product:'Mini'}),'AC-10');
+  assert.equal(referenceCode(record,{product:'AC Series'}),'AC Series');
+  assert.equal(referenceCode({}, {product:'T34'}),'T34');
+  assert.equal(referenceCode({}, {product:'Wireless earbuds'}),'');
+  assert.equal(referenceCode({}, {paymentCode:'X10'}),'X10');
+  const first=paymentReference(record,'AC-10','2025-01-23');
+  assert.equal(first,'AC-10 / 2025-01-23 / TWS-2026-0001 / 01');
+  record.payment_plan=JSON.stringify([{receipts:[{ref:first}]}]);
+  assert.equal(paymentReference(record,'AC-10','2025-01-23'),first.slice(0,-1)+'2');
+  assert.equal(paymentReference(record,'AC-10','2025-01-24'),first.replace('01-23','01-24'));
+  assert.throws(()=>paymentReference(record,' ','2025-01-23'));
+  assert.throws(()=>paymentReference(record,'AC-10','2025-02-30'));
+});
