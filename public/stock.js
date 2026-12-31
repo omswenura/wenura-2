@@ -123,13 +123,76 @@ function pickedCartons(lot,chosen){
   if(!chosen.length||items.length!==chosen.length)throw Error('Check the selected carton numbers.');
   return items;
 }
+// Keep small mixed receipts within the original movement fields. Larger
+// ranges retain the existing extended format. Never discard carton data.
+function packReceipt(move){
+  if(!move.cartonData)return move;
+  const data=JSON.parse(move.ref.slice(2)),items=JSON.parse(move.cartonData);
+  const base=[move.qtyStandard||items[0].qty,move.microsStandard||items[0].micros];
+  const packed=[...base];
+  items.forEach(({qty,micros},i)=>{
+    if(qty!==base[0]||micros!==base[1])packed.push(i,qty,micros);
+  });
+  const ref='N1'+JSON.stringify([...data,packed,move.qtyStandard||0,move.microsStandard||0]);
+  if(ref.length>120)return move;
+  const {cartonData,qtyStandard,microsStandard,...plain}=move;
+  return {...plain,ref};
+}
+function expandReceipt(x,packed,qtyStandard,microsStandard){
+  const [qty,micros,...changes]=packed;
+  const items=cartonRange(x.mark).map(name=>({name,qty,micros}));
+  for(let i=0;i<changes.length;i+=3){
+    const index=changes[i];
+    if(!Number.isInteger(index)||!items[index])throw Error('Invalid carton number.');
+    items[index].qty=changes[i+1];
+    items[index].micros=changes[i+2];
+  }
+  x.cartonData=JSON.stringify(items);
+  if(qtyStandard)x.qtyStandard=qtyStandard;
+  if(microsStandard)x.microsStandard=microsStandard;
+}
+function saveProblem(e){
+  if(e.status===401)return 'Session expired. Sign in again before retrying.';
+  if(e.status===403)return 'Firebase denied this save. Check warehouse write access.';
+  if(e.status===409||e.code==='FAILED_PRECONDITION'||e.message?.startsWith('Stock changed'))return 'Stock changed. Check current stock before posting.';
+  if(e.status===400)return 'Firebase rejected the entry. Check the receipt details ('+(e.code||'400')+').';
+  return 'Could not confirm the save. Check your connection and retry this entry.';
+}
+async function saveMovement(api,move,retry=false){
+  const verify=async()=>{
+    let history;
+    try{history=await api.stockHistory();}
+    catch(e){throw Error(saveProblem(e));}
+    const saved=history.find(row=>row.id===move.id);
+    if(saved){
+      if(!Object.keys(move).every(key=>saved[key]===move[key]))throw Error('Movement ID conflict. Check History.');
+      return true;
+    }
+    const rows=history.filter(row=>row.sku===move.sku);
+    const mark=JSON.parse(move.ref.slice(2))[0];
+    if(rows.some(row=>row.kind===move.kind&&row.date===move.date&&row.party.toUpperCase()===move.party.toUpperCase()&&row.ref.startsWith('N1[')&&JSON.parse(row.ref.slice(2))[0].toUpperCase()===mark.toUpperCase()))
+      throw Error('This shipping mark already appears in History. Check it before posting.');
+    if((stockTotals(rows).get(move.sku)?.balance||0)!==move.before)
+      throw Error('Stock changed. Check current stock before posting.');
+    return false;
+  };
+  if(retry&&await verify())return;
+  try{await api.postStock(move);}
+  catch(e){
+    if(await verify())return;
+    throw Error(saveProblem(e));
+  }
+}
 function warehouseLots(rows,packing={}) {
   const records = rows.map(m=>{
     const x={...m,mark:m.ref, supplier:m.kind==='IN'?m.party:'',description:'',packing:'Unknown'};
     if(m.ref.startsWith('N1[')){
-      const [mark,cartons,cbm,packed,value,freight,code]=JSON.parse(m.ref.slice(2));
+      const [mark,cartons,cbm,packed,value,freight,code,volumeStandard]=JSON.parse(m.ref.slice(2));
       Object.assign(x,{mark,cartons,cbm,packing:packed?'Packed':'Unpacked'});
-      if(m.kind==='IN') x.description=value;
+      if(m.kind==='IN'){
+        x.description=value;
+        if(Array.isArray(freight))expandReceipt(x,freight,code,volumeStandard);
+      }
       else Object.assign(x,{source:value,code,method:freight?'Sea freight':'Air freight'});
     } else if(m.ref.startsWith('Snapshot ')){
       const [first,item,mark]=m.ref.slice(9).split(' | ');
@@ -222,7 +285,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={applyBoxVolume,receiptVolume,cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={packReceipt,saveMovement,applyBoxVolume,receiptVolume,cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -659,6 +722,7 @@ async function showNansha(message=''){
       if(source)fields.lot.value=String(active.indexOf(source));
       fields.lot.onchange=update;update();
     }
+    const attempts=new Map();
     form.onsubmit=async event=>{
       event.preventDefault();
       if(busy)return;
@@ -690,10 +754,26 @@ async function showNansha(message=''){
       if(error.textContent)return;
       const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(chosen.length?chosen.join(', '):l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,...(individual&&entries.length<=12?breakdown().map(item=>item.name+' · '+item.qty+' pcs · '+item.micros/1e6+' m³'):[]),boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
       if(!confirm(summary))return;
+      const move=packReceipt(m);
+      const key=JSON.stringify({...move,id:null});
+      const retry=attempts.has(key);
+      if(retry)move.id=attempts.get(key);
+      else attempts.set(key,move.id);
       busy=true;refresh.disabled=true;
-      for(const f of fields)f.disabled=true;
-      try{await Workspace.postStock(m);}
-      catch{error.textContent='Save unconfirmed. Refresh and check History before retrying.';refresh.disabled=false;return;}
+      const enabled=Array.from(fields).filter(f=>!f.disabled);
+      for(const f of enabled)f.disabled=true;
+      const submit=form.querySelector('.save'),caption=submit.textContent;
+      submit.textContent=retry?'Checking history…':'Saving…';
+      try{
+        await saveMovement(Workspace,move,retry);
+      }catch(cause){
+        error.textContent=cause.message+' Your entries are still here.';
+        return;
+      }finally{
+        busy=false;refresh.disabled=false;
+        for(const f of enabled)f.disabled=false;
+        submit.textContent=caption;
+      }
       if(root.isConnected)await showNansha(m.kind+' saved · '+sku+' · '+qty+' pcs');
     };
   }

@@ -188,3 +188,33 @@ test('CBM per box updates totals and preserves manual carton volumes',()=>{
   assert.equal(receiptVolume('0.06',0),'');
   assert.equal(receiptVolume('0.0000001',4),'');
 });
+
+test('Four-carton receipt round trips through the original warehouse movement schema',async()=>{
+  const {packReceipt,warehouseLots,saveMovement}=require('./public/stock');
+  const items=[500,500,400,500].map((qty,i)=>({name:'WX19-'+String(i+7).padStart(2,'0'),qty,micros:i===2?50000:60000}));
+  const move=packReceipt({...receipt,id:'one',qty:1900,before:0,microsStandard:60000,
+    ref:'N1'+JSON.stringify(['WX19-07 - WX19-10',4,0.23,1,'WITH BUDS']),cartonData:JSON.stringify(items)});
+  assert.ok(move.ref.length<=120);assert.equal(move.cartonData,undefined);
+  const history=[];
+  const api={stockHistory:async()=>history,postStock:async m=>{history.push(m);throw Error('lost response')}};
+  await saveMovement(api,move);
+  await saveMovement(api,move,true);
+  assert.equal(history.length,1);
+  const lot=warehouseLots(history).lots[0];
+  assert.deepEqual(lot.details,items);
+  assert.equal(lot.microsStandard,60000);
+  assert.equal(lot.volume,0.23);
+  assert.equal(lot.left,1900);
+});
+test('Rejected saves can retry safely without duplicating stock',async()=>{
+  const {saveMovement}=require('./public/stock');
+  const move={...receipt,id:'new',before:0,ref:'N1["M",1,0.1,1,"Product"]'};
+  let history=[];
+  const api={stockHistory:async()=>history,postStock:async()=>{throw Object.assign(Error(),{status:403})}};
+  await assert.rejects(saveMovement(api,move),/denied/);
+  api.postStock=async m=>history.push(m);
+  await saveMovement(api,move,true);
+  await saveMovement(api,move,true);
+  await assert.rejects(saveMovement(api,{...move,id:'other'},true),/already appears/);
+  assert.equal(history.length,1);
+});
