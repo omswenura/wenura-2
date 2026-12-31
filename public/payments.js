@@ -270,7 +270,7 @@
         ${lines.join('')}
       </div>`);
     const amounts=[...byCurrency(rows)].map(([code,t])=>
-      `<span><b>${esc(code)}</b> Due now <b>${money(t.due)}</b> · Outstanding <b>${money(t.balance)}</b></span>`).join('');
+      `<span class="paymentFigures"><b>${esc(code)}</b> <strong>Due now <b>${money(t.due)}</b></strong> <strong>Outstanding <b>${money(t.balance)}</b></strong></span>`).join('');
     return `<svg class="walletArt" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7V6a2 2 0 0 1 2-2l12-2v5M5 7h14a2 2 0 0 1 2 2v3m0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6q0 1 2 1Z"/><path d="M22 12h-5a2.5 2.5 0 0 0 0 5h5Z"/><circle cx="17.5" cy="14.5" r=".55" fill="currentColor"/></svg><details class="payStrip"><summary>
       <b class="paymentTitle">Payment Plan</b>
       ${Workspace.connected?'':'<em>Offline · Partial data</em>'}
