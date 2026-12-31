@@ -279,3 +279,20 @@
  #paymentDesk .planView .poBadge {font-size:12px}
  #paymentDesk .planView .planBill>summary .billAmount {font-size:14px}
 }
+
+#paymentDesk button.poBadge{display:inline-flex;align-items:center;gap:5px;background:#eaf3ff;color:#174782;border:1px solid #b5ceed;padding:4px 7px;border-radius:6px;cursor:pointer;font:700 13px/1.4 Consolas,monospace;text-decoration:underline;text-underline-offset:3px;white-space:normal}
+#paymentDesk button.poBadge:hover,#paymentDesk button.poBadge:focus-visible{background:#d2e8ff;outline:2px solid #2465ad;outline-offset:2px}
+#paymentOrder{width:min(900px,96vw);max-height:91dvh;overflow:auto;background:#f2f6fa;color:#15334b;padding:0;border:0;border-radius:16px;box-shadow:0 24px 90px #0b233c4d;overflow-wrap:anywhere}
+#paymentOrder::backdrop{background:#122a43aa}
+#paymentOrder .invoiceHead{position:sticky;top:0;z-index:2}
+#paymentOrder h2{color:white;font-size:19px;margin:6px 0 0}
+#paymentOrder .invoiceHead button{color:#ccfff4;background:none;border:none;padding:4px 0}
+#paymentOrder section{margin:12px;background:white;padding:15px;border:1px solid #dce6ef;border-radius:12px}
+#paymentOrder h3,#paymentOrder section h2,#paymentOrder summary{margin:0;font-size:16px;color:#115858;font-weight:700}
+#paymentOrder summary{cursor:pointer}
+#paymentOrder dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px;margin:14px 0 0}
+#paymentOrder dt{font-size:12px;color:#52687a}
+#paymentOrder dt:first-letter{text-transform:uppercase}
+#paymentOrder dd{margin:3px 0;font-weight:600}
+#paymentOrder .series-table{overflow:auto}
+#paymentOrder p{font-size:14px;line-height:1.55;margin:8px 0}

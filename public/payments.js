@@ -46,6 +46,12 @@
     const result=calculate(r,target);
     return {edits:[edit(r,list),...links],paid:result.paid,balance:result.balance};
   }
+  function resolveOrder(records,number,id) {
+    if(!number || !id) return null;
+    const matches=records.filter(r=>r.po===number);
+    return matches.length===1 && matches[0].id===id && (!matches[0].po_number||matches[0].po_number===number)
+      ? matches[0] : null;
+  }
   function stage(r) {
     const next = r.workflow.steps.find(s=>!r.done[s.id]);
     const marked = key => r.done[r.template+'-dispatch-'+key];
@@ -191,7 +197,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={planMatch,mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={resolveOrder,planMatch,mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -296,9 +302,9 @@
     desk.innerHTML=`<div class="invoiceEditor"><div class="invoiceHead"><div>${button('open','← Payment plan')}<h2>Merge into one invoice</h2></div>
       <div class="invoiceId">${esc(i.supplier)}<output>${esc(i.currency)}</output></div></div>
       <form><section><h3>Keep this invoice and its payment schedule</h3>
-      <p>${title(r)} · ${money(i.total)} invoiced · ${money(anchor.paid)} paid</p>
+      <p>${poTitle(r)} · ${money(i.total)} invoiced · ${money(anchor.paid)} paid</p>
       <h3>Include these orders</h3>
-      ${choices.map((p,j)=>`<label class="packingLink"><input type="checkbox" name="join" value="${j}"><span>${title(p)}<br>${invoices(p).length?'Recorded total '+money(invoices(p)[0].total):'No separate invoice'}</span></label>`).join('')}
+      ${choices.map((p,j)=>`<label class="packingLink"><input type="checkbox" name="join" value="${j}"><span>${poTitle(p)}<br>${invoices(p).length?'Recorded total '+money(invoices(p)[0].total):'No separate invoice'}</span></label>`).join('')}
       </section><section>${amount('shared','Shared invoice total ('+i.currency+')',i.total)}
       <p>Enter the total covering all selected POs once. Existing payments carry over. Only the first invoice’s schedule stays active. This replaces separate balances and cannot be undone here.</p>
       <div class="invoicePreview" aria-live="polite"></div></section>
@@ -428,11 +434,53 @@
   }
   const planStatus=x=>!x.balance?'Settled':x.overdue?'Overdue':x.due?'Due now':x.alert?'Review':'Scheduled';
   const planRank=x=>!x.balance?4:x.overdue?0:x.due?1:x.alert?2:3;
-  function poBadge(value) {
-    return `<span class="poBadge"><span>PO</span>${esc(value)}</span>`;
+  function poBadge(order) {
+    return `<button type="button" class="poBadge" data-pay="inspect" data-order-id="${esc(order.id)}" data-number="${esc(order.po)}" aria-label="View purchase order ${esc(order.po)}" aria-haspopup="dialog"><span>PO</span>${esc(order.po)}</button>`;
   }
   function poBadges(r,i) {
-    return (i.members?.map(m=>m.po)||[r.po||i.number]).map(poBadge).join(' ');
+    return (i.members||[r]).map(poBadge).join(' ');
+  }
+  function poTitle(r) {return poBadge(r)+' · '+esc(r.name);}
+  function inspectOrder(trigger) {
+    const {number,orderId}=trigger.dataset;
+    const record=resolveOrder(records,number,orderId);
+    const dialog=document.getElementById('paymentOrder');
+    const back='<button type="button" class="secondary" autofocus>← Back to payment plan</button>';
+    dialog.innerHTML=`<form method="dialog">${back}</form><h2 id="paymentOrderTitle">${esc(number)}</h2><p role="alert">Could not verify this PO. Sync the workspace and try again.</p>`;
+    if(record) {
+      const {flow,next,done}=progress(record);
+      const costs=productCostFields(record);
+      const fields=entries=>`<dl>${entries.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value??'')||'—'}</dd></div>`).join('')}</dl>`;
+      const additional=Object.entries(record).filter(([k,v])=>/^(spec_|packaging_)/.test(k)&&v!=null&&v!==''&&
+        !(record.template==='cable'&&record.series_items?.length&&cableKeys.includes(k))&&!costs.some(([key])=>key===k));
+      const specs=additional.map(([k,v])=>[k.replace(/^spec_/,'').replaceAll('_',' '),typeof v==='object'?JSON.stringify(v):v]);
+      const bills=rows.filter(x=>x.i.members?x.i.members.some(m=>m.id===orderId&&m.po===number):x.r.id===orderId);
+      const docs=(record.attachments||[]).filter(f=>!f.status||f.status==='ready');
+      dialog.innerHTML=`<div class="invoiceHead"><div><form method="dialog">${back}</form>
+        <h2 id="paymentOrderTitle">${esc(number)} · ${esc(record.name)}</h2></div>
+        <div class="invoiceId">${Workspace.connected?'Purchase order':'Offline copy'}<output>${record.completed?'Completed':'In progress'}</output></div></div>
+        <section><h3>Order details</h3>${fields([
+          ['PO supplier',record.supplier],['Brand',record.brand],['Workflow',flow.title||record.template],
+          ['Order quantity',record.quantity],['Unit price',record.unitPrice==null?'':record.currency+' '+record.unitPrice],
+          ['MOQ',record.moq],['Manufactured in',record.manufacturingCountry],['Destination',record.destination],
+          ['Production date',record.productionDate],['Deadline',record.deadline],['Previously produced',record.previouslyProduced],
+          ['Blocker',record.blocker]
+        ])}
+        ${record.series_items?.length?`<p>${esc(orderCheck(record))}</p>`:''}</section>
+        ${seriesSummary(record).replace('id="seriesSummary"','')}
+        <section><h3>Payment plan</h3>${bills.map(({i,paid,balance,due})=>`
+          <p><b>${i.members?'Shared invoice · Amounts cover all listed POs':'Invoice'}</b><br>${esc(labelFor(record,i))} · ${esc(i.supplier)}</p>
+          ${fields([['Total',i.currency+' '+money(i.total)],['Paid',i.currency+' '+money(paid)],['Outstanding',i.currency+' '+money(balance)],['Due now',i.currency+' '+money(due)],['Expected finish',i.expected],['Confirmed finish',i.finished],['Credit due',i.credit]])}`).join('')||'No verified invoice available.'}</section>
+        <section><h3>Workflow · ${done} of ${flow.steps.length} checked</h3>
+        <p>${next?'Next unchecked step · '+esc(next.number+' · '+next.label):'All steps checked'}</p>
+        <details><summary>Full workflow</summary>${flow.steps.map(step=>`<p><b>${record.done[step.id]?'✓ Done':'Pending'}</b> · ${esc(step.number+' · '+step.label)}</p>`).join('')}</details></section>
+        <section><details><summary>Specifications, packaging & costs</summary>
+        ${fields([...specs,['Packaging details',record.packagingDetails],...costs.map(([key,label])=>[label,record[key]])])}
+        ${fullCostSummary(record,record)}</details></section>
+        <section><h3>Documents · ${docs.length}</h3>${docs.map(f=>`<p>${esc(f.original_name)} ${viewDocumentButton(record,f)}</p>`).join('')||'No attachments'}</section>`;
+    }
+    dialog.showModal();
+    dialog.scrollTop=0;
   }
   function ledgerDate(value) {
     if(!value||value==='0000') return value==='0000'?'On packing':'On completion';
@@ -444,8 +492,8 @@
   }
   function ledger(x) {
     const {i,r}=x;
-    const ids=new Set([r.po,...(i.members||[]).map(m=>m.po)].filter(Boolean));
-    const reference=ref=>String(ref||'—').split(' / ').map(v=>ids.has(v)?poBadge(v):esc(v)).join(' / ');
+    const ids=new Map((i.members||[r]).map(order=>[order.po,order]));
+    const reference=ref=>String(ref||'—').split(' / ').map(v=>ids.has(v)?poBadge(ids.get(v)):esc(v)).join(' / ');
     return `<div class="billLedger">
       ${i.number && i.number!==r.po?`<small>Original invoice reference <code>${esc(i.number)}</code></small>`:''}
       ${x.pending.length?`<div class="ledgerTitle">Remaining payments</div>${x.pending.map(p=>ledgerRow(p.date,esc(p.kind),i.currency,p.left)).join('')}`:''}
@@ -466,7 +514,7 @@
         <span class="planTag tone${planRank(x)}">${status}</span>
         <span class="billAmount">${esc(i.currency)} ${money(x.due||x.balance||x.paid)}<small>${x.due?'Due now':x.balance?'Outstanding':'Paid'}</small></span></summary>
       <div class="billBody">
-        ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${poBadge(m.po)} ${esc(m.product)}</p>`).join('')}`:''}
+        ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${poBadge(m)} ${esc(m.product)}</p>`).join('')}`:''}
         <div class="planNumbers"><div>Invoiced<b>${money(i.total)}</b></div><div>Paid<b>${money(x.paid)}</b></div><div>Outstanding<b>${money(x.balance)}</b></div></div>
         ${x.overdue?`<p>Overdue · ${esc(i.currency)} ${money(x.overdue)}</p>`:''}
         <div class="billActions">${x.balance?button('post:'+idx,'Record payment'):''}${button('edit:'+idx,'Edit invoice')}${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''}</div>
@@ -513,7 +561,7 @@
           ${groups.size>1?totals.map(([c,t])=>`<small>${esc(c)} · Due now ${money(t.due)} · Paid ${money(t.paid)}</small>`).join('<br>'):''}
           ${groupButtons(items)}${combinedHistory(items)}
           ${items.sort((a,b)=>planRank(a)-planRank(b)||(a.i.finished||'9999').localeCompare(b.i.finished||'9999')).map(invoiceLine).join('')}
-          ${pending.map(r=>`<details class="planBill" data-find="${title(r)}" data-state="missing"><summary><span><b>${title(r)}</b></span><span class="planTag tone2">Amount unconfirmed</span></summary>${pendingOrders([r],!!count)}</details>`).join('')}
+          ${pending.map(r=>`<details class="planBill" data-find="${title(r)}" data-state="missing"><summary><span><b>${poTitle(r)}</b></span><span class="planTag tone2">Amount unconfirmed</span></summary>${pendingOrders([r],!!count)}</details>`).join('')}
           </div></details>`;
       }).join('')}
       <p id="planEmpty" ${groups.size?'hidden':''}>${groups.size?'No matching invoices.':'No orders to display.'}</p>
@@ -544,7 +592,7 @@
   }
   function pendingOrders(orders,matched) {
     return orders.map(r=>`<article style="border:1px dashed #c98536;background:#fffbf2">
-      <strong>${title(r)}</strong><p><b>Amount unconfirmed</b> · ${esc(r.supplier)} · Excluded from totals</p>
+      <strong>${poTitle(r)}</strong><p><b>Amount unconfirmed</b> · ${esc(r.supplier)} · Excluded from totals</p>
       <p>${esc(orderCheck(r))}</p><p>${timeline(r)}</p>
       ${matched?'<p>Use Merge invoice above for a shared total, or add a separate invoice for an independent balance.</p>':''}
       ${button('new:'+records.indexOf(r),'Add invoice')}</article>`).join('');
@@ -563,7 +611,7 @@
     desk.innerHTML=`<div class="invoiceEditor">
       <div class="invoiceHead">
         <div>${button(back,'← Back')}<h2>${post?'Record payment':index<0?'New invoice':'Edit invoice'}</h2></div>
-        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<output>${esc(labelFor(r,i))}</output>${previousNumber(r,i)}</div>
+        <div class="invoiceId">${index<0?'Invoice number · From PO':'Invoice number'}<div>${poBadges(r,i)}</div>${previousNumber(r,i)}</div>
       </div>
       <form>${post?`<section><h3>${esc(i.product)} · ${esc(i.supplier)}</h3>
         <p>${esc(i.currency)} ${money(calculate(r,i).balance)} outstanding. Payments cover the earliest scheduled amounts first.</p>
@@ -684,6 +732,12 @@
     const [key,n]=action.split(':');
     if (['add','open','close'].includes(key) && desk.querySelector('.invoiceEditor form[data-changed]') &&
         !confirm('Discard unsaved invoice or payment changes and go back?')) return;
+    if(key==='inspect') {
+      e.preventDefault();
+      e.stopPropagation();
+      inspectOrder(e.target.closest('[data-pay]'));
+      return;
+    }
     if(key==='invoice') {
       overview();
       desk.showModal();
@@ -700,7 +754,7 @@
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
     if(key==='add') {
       editing=true;
-      desk.innerHTML=button('open','← Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>merged(r)?'':button('selected:'+j,title(r)+' · '+esc(r.supplier))).join(' ')||'Create a purchase order first.');
+      desk.innerHTML=button('open','← Back')+'<h2>Select purchase order</h2>'+(records.map((r,j)=>merged(r)?'':`<article>${poTitle(r)} · ${esc(r.supplier)} ${button('selected:'+j,'Select')}</article>`).join(' ')||'Create a purchase order first.');
     }
     if(key==='selected') editor(records[n],-1,false,'add');
     if(key==='new') editor(records[n],-1,false,e.currentTarget===bar?'close':'open');
@@ -724,6 +778,6 @@
   let day=today();
   setInterval(()=>{if(active && day!==today()){day=today();refresh(records);}},60000);
   window.Payments={refresh,unpaid:r=>linked(r)?!rows.some(x=>x.r.id===linked(r)&&x.i.members?.some(m=>m.id===r.id)&&!x.balance):invoices(r).some(i=>calculate(r,i).balance>0),
-    clear(){active=false;records=[];rows=[];missing=[];bar.replaceChildren();desk.close();desk.replaceChildren();}};
+    clear(){const info=document.getElementById('paymentOrder');if(info?.open) info.close();info?.replaceChildren();active=false;records=[];rows=[];missing=[];bar.replaceChildren();desk.close();desk.replaceChildren();}};
 })();
 

@@ -66,7 +66,7 @@ test('Add invoice renders the selected PO without requiring an invoice input',as
   });
   window.Payments.refresh([{...r,po:'TWS-2026-0001',name:'AC SERIOUS',supplier:'1703 BLUETOOTH',currency:'USD'}]);
   await desk.onclick({target:{closest:()=>({dataset:{pay:'new:0'}})}});
-  assert.match(desk.innerHTML,/<output[^>]*>TWS-2026-0001<\/output>/);
+  assert.match(desk.innerHTML,/data-number="TWS-2026-0001"[^>]*><span>PO<\/span>TWS-2026-0001<\/button>/);
   assert.doesNotMatch(desk.innerHTML,/<input name="number"/);
 });
 
@@ -160,9 +160,9 @@ test('one confirmed invoice and one pending PO appear together without adding a 
   assert.equal(desk.innerHTML.match(/class="planFigures"/g).length,1);
   assert.match(desk.innerHTML,/class="billLedger"/);
   assert.match(desk.innerHTML,/01 Jan 2026/);
-  assert.match(desk.innerHTML,/30 Dec 2026[^]*Another model[^]*poBadge[^]*PO1<\/span> \/ 01/);
+  assert.match(desk.innerHTML,/30 Dec 2026[^]*Another model[^]*poBadge[^]*PO1<\/button> \/ 01/);
   assert.match(desk.innerHTML,/<strong><span>USD<\/span> 15.00<\/strong>/);
-  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*<b>A<\/b><small>[^]*?poBadge[^]*?PO1<\/span><\/small>[^]*PO4 · B[^]*Amount unconfirmed/);
+  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*<b>A<\/b><small>[^]*?poBadge[^]*?PO1<\/button><\/small>[^]*PO4<\/button> · B[^]*Amount unconfirmed/);
   assert.doesNotMatch(desk.innerHTML,/data-pay="combine:|POs without invoices ·/);
 });
 
@@ -195,4 +195,15 @@ test('search finds the second merged PO and respects invoice status',()=>{
   assert.ok(match('all','supplier a'));
   assert.ok(!match('paid','PO4'));
   assert.ok(!match('all','PO9'));
+});
+
+test('PO drill-down requires a unique number and matching stored ID',()=>{
+  const {resolveOrder}=require('./public/payments');
+  const a={id:'a',po:'TWS-2026-0001'},b={id:'b',po:'TWS-2026-0004'};
+  assert.equal(resolveOrder([b,a],a.po,'a'),a);
+  assert.equal(resolveOrder([a,b],b.po,'b'),b);
+  assert.equal(resolveOrder([a,b],b.po,'a'),null);
+  assert.equal(resolveOrder([a],b.po,'b'),null);
+  assert.equal(resolveOrder([a,{...b,po:a.po}],a.po,'a'),null);
+  assert.equal(resolveOrder([a,b],'0001','a'),null);
 });
