@@ -1683,4 +1683,19 @@ document.body.addEventListener('change', event => {
   }
 });
 
+// Move the existing controls so keyboard order follows their visual position.
+function positionWorkspaceControls() {
+  const controls = $('workspaceControls');
+  const dock = $('workspaceDock');
+  const dashboardVisible = !$('workspaceApp').hidden && Boolean($('screen').querySelector('.overview-dashboard'));
+  if (dashboardVisible && controls.parentElement !== dock) dock.append(controls);
+  if (!dashboardVisible && controls.parentElement === dock) $('syncNotice').after(controls);
+  controls.querySelector('.workspace-signal').toggleAttribute('hidden', !dashboardVisible);
+  $('syncNotice').hidden = !dashboardVisible || controls.dataset.mode !== 'attention';
+}
+const workspaceLayout = new MutationObserver(positionWorkspaceControls);
+workspaceLayout.observe($('screen'), {childList:true});
+workspaceLayout.observe($('workspaceApp'), {attributeFilter:['hidden']});
+workspaceLayout.observe($('workspaceControls'), {attributeFilter:['data-mode']});
+positionWorkspaceControls();
 void Workspace.start();

@@ -1,5 +1,8 @@
 const Workspace = (() => {
-  const status = text => { document.getElementById('workspaceStatus').textContent = text; };
+  const status = (text, mode = 'attention') => {
+    document.getElementById('workspaceStatus').textContent = text;
+    document.getElementById('workspaceControls').dataset.mode = mode;
+  };
   const networkFailure = error => !navigator.onLine || error instanceof TypeError ||
     ['AbortError','TimeoutError','AuthRetryableFetchError'].includes(error.name) ||
     [0, 408, 429, 502, 503, 504].includes(Number(error.status)) ||
@@ -36,7 +39,7 @@ const Workspace = (() => {
     const count = queue.length;
     const message = blocked ? blocked.message : count ? `Pending sync · ${count} change(s)`
       : connected ? 'Connected' : vault ? 'Offline · trusted device' : 'Connection required';
-    status(message);
+    status(message, blocked ? 'attention' : count ? 'pending' : connected ? 'online' : vault ? 'offline' : 'attention');
     document.getElementById('retrySync').hidden = authVisible;
     document.getElementById('connectDrive').hidden = authVisible || !connected || !api?.connectDrive;
     document.getElementById('discardSync').hidden = authVisible || !blocked || blocked.awaitingDrive;

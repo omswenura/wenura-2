@@ -33,7 +33,12 @@
   </aside>
   <main>
     <header><span>OMS · EXPERT · ONESAM · HOTTU</span><span class="status-dot">Private workspace</span></header>
-    <section id="workspaceControls" class="panel workspace-controls" aria-label="Workspace status">
+    <a id="syncNotice" hidden href="#workspaceControls">Sync needs attention · Review below ↓</a>
+    <section id="workspaceControls" tabindex="-1" class="panel workspace-controls" aria-label="Workspace status">
+      <svg class="workspace-signal" hidden aria-hidden="true" viewBox="0 0 44 44" width="44" height="44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 30a7 7 0 0 1-1-14 10 10 0 0 1 19 2 6 6 0 0 1 0 12H13Z"/>
+        <path d="M17 23l4 4 7-8"/>
+      </svg>
       <p id="workspaceStatus" role="status" aria-live="polite">Opening workspace…</p>
       <button type="button" class="secondary" id="retrySync" hidden>Sync now</button>
       <button type="button" class="secondary" id="connectDrive" hidden>Connect private Google Drive</button>
@@ -83,6 +88,7 @@
   </section>
     <section id="paymentBar" class="completion-panel"></section></div><dialog id="paymentDesk"></dialog><dialog id="paymentOrder" aria-labelledby="paymentOrderTitle"></dialog>
     <div id="screen" tabindex="-1"></div>
+    <div id="workspaceDock"></div>
     <dialog id="documentPreview" aria-labelledby="documentPreviewTitle">
       <header class="document-preview-header">
         <h2 id="documentPreviewTitle"></h2>
@@ -105,10 +111,10 @@
   <script src="spark-workspace.js?v=76"></script>
   <script src="offline-vault.js"></script>
   <script src="workspace-api.js"></script>
-  <script src="workspace.js?v=76"></script>
+  <script src="workspace.js?v=94"></script>
   <script src="stock.js?v=92"></script>
   <script src="payments.js?v=77"></script>
-  <script src="app.js?v=91"></script>
+  <script src="app.js?v=94"></script>
   <script src="pwa.js"></script>
 </body>
 </html>
