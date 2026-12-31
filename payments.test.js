@@ -207,3 +207,36 @@ test('PO drill-down requires a unique number and matching stored ID',()=>{
   assert.equal(resolveOrder([a,{...b,po:a.po}],a.po,'a'),null);
   assert.equal(resolveOrder([a,b],'0001','a'),null);
 });
+
+test('supplier documents are scoped by invoice and retained across a merge',()=>{
+  const {invoiceFiles}=require('./public/payments');
+  const file=id=>({id,status:'ready',category:'invoice'});
+  const owner={id:'a',po:'A',attachments:[file('first'),file('unrelated'),{...file('pending'),status:'pending'}]};
+  const child={id:'b',po:'B',attachments:[file('second')],payment_plan:JSON.stringify([{mergedInto:'a',previous:{documentIds:['second']}}])};
+  const invoice={documentIds:['first','pending'],members:[{id:'a',po:'A'},{id:'b',po:'B'}]};
+  const result=invoiceFiles([owner,child],owner,invoice);
+  assert.deepEqual(result.map(x=>x.file.id),['first','second']);
+  assert.equal(invoiceFiles([owner,child],owner,{id:'different'}).length,0);
+});
+test('supplier file and exact invoice link are finalized atomically after private upload',async()=>{
+  const commits=[],uploads=[];
+  const context={WenuraDrive:{create:()=>({reserve:async()=>'key',upload:async(...args)=>uploads.push(args)})},WenuraVault:{decodeFile:()=>({})}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync('public/spark-workspace.js','utf8'),context);
+  const plan=[{id:'one',total:150},{id:'two',total:200}];
+  const request=async(url,options)=>{
+    if(url.endsWith(':commit')) return commits.push(JSON.parse(options.body).writes);
+    if(url.includes('/sparkRequests/')) throw {status:404};
+    if(url.includes('/attachments/')){
+      if(!commits.length) throw {status:404};
+      return {updateTime:'file-version',fields:commits[0][0].update.fields};
+    }
+    return {updateTime:'po-version',fields:{id:{stringValue:'po'},po_number:{stringValue:'PO1'},revision:{integerValue:'1'},payment_plan:{stringValue:JSON.stringify(plan)}}};
+  };
+  const api=context.WenuraSpark.connect({config:{projectId:'test'},request,headers:async()=>({})});
+  await api.submit({id:'doc',kind:'document',finishId:'receipt',command:{po_id:'po',invoice_id:'two',category:'invoice',size:100,name:'invoice.pdf'}});
+  assert.equal(uploads.length,1);
+  assert.equal(commits[1].length,3);
+  const updated=JSON.parse(commits[1][0].update.fields.payment_plan.stringValue);
+  assert.deepEqual(updated,[plan[0],{...plan[1],documentIds:['doc']}]);
+  assert.equal(commits[1][2].update.fields.status.stringValue,'ready');
+});

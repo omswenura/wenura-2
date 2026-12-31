@@ -292,6 +292,11 @@ const Workspace = (() => {
     previewPoNumber: category => api.previewPoNumber(category),
     supplierChoices: () => api.supplierChoices?.() ?? Promise.resolve([]),
     connectDrive: () => api.connectDrive(),
+    get documentSyncMessage() { return blocked?.message||''; },
+    async retryDocumentDrive() {
+      await api.connectDrive();
+      await sync();
+    },
     get queuedDocumentBytes() {
       return queue.reduce((total, item) => total + (item.kind === 'document' ? item.command.size : 0), 0);
     },

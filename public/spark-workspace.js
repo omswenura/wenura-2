@@ -218,6 +218,20 @@
       async submit(item) {
         if (item.kind === 'step') return mutate(item.id, item.command);
         const { po_id: po, category, name: original_name, size: byte_size, series_item } = item.command;
+        const invoiceId=item.command.invoice_id;
+        async function linkInvoice(writes) {
+          const order=(await get(orderPath(po))).data;
+          if(!order||order.archived_at||category!=='invoice') throw error('Invalid invoice order.', 'INVALID_ARGUMENT');
+          const list=JSON.parse(order.payment_plan||'[]');
+          const matches=list.filter(i=>i.id===invoiceId);
+          if(matches.length!==1) throw error('Invoice changed. Check the PO before retrying.', 'INVALID_ARGUMENT');
+          const invoice=matches[0];
+          invoice.documentIds=[...new Set([...(invoice.documentIds||[]),item.id])];
+          const command={action:'edit',po_id:po,expected_revision:order.revision,fields:{payment_plan:JSON.stringify(list)}};
+          if(JSON.stringify(command).length>50000) throw error('Invoice history limit reached.', 'INVALID_ARGUMENT');
+          await prepare(item.finishId,command,writes);
+          if(writes.length!==2) throw error('Invoice link conflict.', 'INVALID_ARGUMENT');
+        }
         const path = attachmentPath(po, item.id);
         let saved = await get(path);
         if (!saved.data) {
@@ -239,7 +253,10 @@
         if (saved.data.status !== 'ready') {
           const blob = root.WenuraVault.decodeFile(item.bytes, item.type);
           await drive.upload(saved.data.object_key, item.id, blob);
-          await commit([write(path, { ...saved.data, status: 'ready' }, saved)]);
+          const writes=[];
+          if(invoiceId) await linkInvoice(writes);
+          writes.push(write(path, { ...saved.data, status: 'ready' }, saved));
+          await commit(writes);
         }
       }
     };

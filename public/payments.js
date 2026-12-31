@@ -46,6 +46,23 @@
     const result=calculate(r,target);
     return {edits:[edit(r,list),...links],paid:result.paid,balance:result.balance};
   }
+  function invoiceFiles(records,r,i) {
+    const files=[];
+    const include=(owner,invoice)=>{
+      if(!invoice) return;
+      for(const file of owner.attachments||[]) {
+        if(file.category==='invoice' && file.status==='ready' && invoice.documentIds?.includes(file.id))
+          files.push({owner,file});
+      }
+    };
+    include(r,i);
+    for(const member of i.members||[]) {
+      if(member.id===r.id) continue;
+      const other=resolveOrder(records,member.po,member.id);
+      if(other && linked(other)===r.id) include(other,invoices(other)[0].previous);
+    }
+    return files;
+  }
   function resolveOrder(records,number,id) {
     if(!number || !id) return null;
     const matches=records.filter(r=>r.po===number);
@@ -197,7 +214,7 @@
       return r.id!==record.id || invoice.number!==record.po || key(i.product)===key(invoice.product);
     });
   }
-  if(typeof module!=='undefined') {module.exports={resolveOrder,planMatch,mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
+  if(typeof module!=='undefined') {module.exports={invoiceFiles,resolveOrder,planMatch,mergedPlan,linked,orderCheck,combinedPayment,referenceCode,paymentReference,calculate,cents,totals,byCurrency,paymentSplit,invoiceNumber,duplicateInvoice};return;}
   const desk=document.getElementById('paymentDesk');
   const bar=document.getElementById('paymentBar');
   let records=[],rows=[],active=false,last='',missing=[],editing=false;
@@ -455,7 +472,10 @@
         !(record.template==='cable'&&record.series_items?.length&&cableKeys.includes(k))&&!costs.some(([key])=>key===k));
       const specs=additional.map(([k,v])=>[k.replace(/^spec_/,'').replaceAll('_',' '),typeof v==='object'?JSON.stringify(v):v]);
       const bills=rows.filter(x=>x.i.members?x.i.members.some(m=>m.id===orderId&&m.po===number):x.r.id===orderId);
-      const docs=(record.attachments||[]).filter(f=>!f.status||f.status==='ready');
+      const docs=(record.attachments||[]).filter(f=>!f.status||f.status==='ready').map(file=>({owner:record,file}));
+      for(const bill of bills) for(const entry of invoiceFiles(records,bill.r,bill.i)) {
+        if(!docs.some(d=>d.file.id===entry.file.id)) docs.push(entry);
+      }
       dialog.innerHTML=`<div class="invoiceHead"><div><form method="dialog">${back}</form>
         <h2 id="paymentOrderTitle">${esc(number)} · ${esc(record.name)}</h2></div>
         <div class="invoiceId">${Workspace.connected?'Purchase order':'Offline copy'}<output>${record.completed?'Completed':'In progress'}</output></div></div>
@@ -477,7 +497,7 @@
         <section><details><summary>Specifications, packaging & costs</summary>
         ${fields([...specs,['Packaging details',record.packagingDetails],...costs.map(([key,label])=>[label,record[key]])])}
         ${fullCostSummary(record,record)}</details></section>
-        <section><h3>Documents · ${docs.length}</h3>${docs.map(f=>`<p>${esc(f.original_name)} ${viewDocumentButton(record,f)}</p>`).join('')||'No attachments'}</section>`;
+        <section><h3>Documents · ${docs.length}</h3>${docs.map(({owner,file:f})=>`<p>${esc(f.original_name)} ${viewDocumentButton(owner,f)}</p>`).join('')||'No attachments'}</section>`;
     }
     dialog.querySelector('[data-return-plan]').onclick=()=>dialog.close();
     dialog.showModal();
@@ -506,6 +526,73 @@
       ${i.receipts.map(p=>ledgerRow(p.date,reference(p.ref)+(p.groupId?`<small>Invoice share of ${esc(i.currency)} ${money(p.groupTotal)} across ${p.groupSize} invoices</small>`:''),i.currency,p.amount)).join('')}
     </div>`;
   }
+  function supplierFiles(row) {
+    editing=true;
+    const {r,i}=row;
+    const identity=labelFor(r,i);
+    const current=()=>rows.find(x=>x.r.id===r.id && x.i.id===i.id && x.r.po===r.po &&
+      labelFor(x.r,x.i)===identity && x.i.supplier===i.supplier && x.i.product===i.product);
+    desk.innerHTML=`<div class="invoiceEditor"><div class="invoiceHead"><div>
+      ${button('open','← Payment plan')}<h2>Supplier invoice</h2></div>
+      <div class="invoiceId">Invoice / PO<div>${poBadges(r,i)}</div></div></div>
+      <section><h3>${esc(i.supplier)}</h3>
+      <p>${esc(i.members?.map(m=>m.product).join(' + ')||i.product)} · ${esc(i.currency)} ${money(i.total)}</p>
+      ${i.members?'<p>One upload covers all POs shown above.</p>':''}
+      <label>Choose supplier invoice<input type="file" aria-label="Choose supplier invoice"></label>
+      <p>Up to 10 MiB per file. Stored in your private Google Drive.</p>
+      <button type="button" class="primary" data-upload disabled>Upload invoice</button>
+      <button type="button" class="secondary" data-drive hidden>Connect Drive & retry</button>
+      <p role="status" aria-live="polite"></p></section>
+      <section><h3>Attached documents</h3><div data-files></div></section></div>`;
+    desk.scrollTop=0;
+    const input=desk.querySelector('input[type=file]'),upload=desk.querySelector('[data-upload]');
+    const status=desk.querySelector('[role=status]'),drive=desk.querySelector('[data-drive]');
+    const queued=()=>Workspace.queued(r.id).filter(item=>item.command.invoice_id===i.id);
+    function display(message='') {
+      const x=current();
+      if(!x){upload.disabled=true;status.textContent='Invoice changed. Return to the payment plan and reopen it.';return;}
+      const files=invoiceFiles(records,x.r,x.i);
+      desk.querySelector('[data-files]').innerHTML=files.map(({owner,file})=>
+        `<p>${esc(file.original_name)} · ${Math.ceil(file.byte_size/1024)} KB ${viewDocumentButton(owner,file)}</p>`).join('')||'<p>No documents linked to this invoice yet.</p>';
+      const pending=queued();
+      drive.hidden=!pending.length||!Workspace.connected;
+      upload.disabled=!input.files.length||!!pending.length||!Workspace.connected;
+      status.textContent=message || (pending.length?
+        'Pending sync · '+pending.map(p=>p.command.name).join(', ')+'. '+(Workspace.documentSyncMessage||'Keep this tab open until synced.'):
+        Workspace.connected?'':'Connect to the internet to upload or view documents.');
+    }
+    display();
+    input.onchange=()=>display();
+    async function save(retry) {
+      const file=input.files[0];
+      if(!retry) {
+        if(!file || !current() || queued().length) return display();
+        if(!file.size || file.size>10485760 || file.name.length>255) return display('Choose a non-empty file up to 10 MiB with a name under 256 characters.');
+        if(Workspace.queuedDocumentBytes+file.size>41943040) return display('Sync queued documents first.');
+        if(invoiceFiles(records,current().r,current().i).some(x=>x.file.original_name===file.name && x.file.byte_size===file.size))
+          return display('A file with this name and size is already linked. Check the saved copy or rename the new version.');
+      }
+      const id=retry?queued()[0]?.id:crypto.randomUUID();
+      if(!id) return display();
+      upload.disabled=drive.disabled=true;
+      status.textContent='Waiting for private Drive storage…';
+      let failure;
+      const ok=await Workspace.run(async()=>{
+        if(retry) return Workspace.retryDocumentDrive();
+        const item={kind:'document',id,finishId:crypto.randomUUID(),
+          command:{action:'reserve_attachment',po_id:r.id,invoice_id:i.id,category:'invoice',name:file.name,size:file.size},
+          bytes:await WenuraVault.encodeFile(file),type:file.type||'application/octet-stream'};
+        await Workspace.enqueue([item],()=>{input.value='';});
+      },message=>{failure=message;});
+      if(!desk.contains(input)) return;
+      drive.disabled=false;
+      const x=current();
+      const verified=x && invoiceFiles(records,x.r,x.i).some(entry=>entry.file.id===id);
+      display(verified?'Saved and linked to '+identity+'.':failure||(!ok?'Workspace busy. Retry shortly.':queued().length?'':'Sync and verify the attachment before retrying.'));
+    }
+    upload.onclick=()=>save(false);
+    drive.onclick=()=>save(true);
+  }
   function invoiceLine(x) {
     const {i,r}=x,idx=rows.indexOf(x);
     const status=planStatus(x);
@@ -518,7 +605,7 @@
         ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${poBadge(m)} ${esc(m.product)}</p>`).join('')}`:''}
         <div class="planNumbers"><div>Invoiced<b>${money(i.total)}</b></div><div>Paid<b>${money(x.paid)}</b></div><div>Outstanding<b>${money(x.balance)}</b></div></div>
         ${x.overdue?`<p>Overdue · ${esc(i.currency)} ${money(x.overdue)}</p>`:''}
-        <div class="billActions">${x.balance?button('post:'+idx,'Record payment'):''}${button('edit:'+idx,'Edit invoice')}${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''}</div>
+        <div class="billActions">${button('supplierFiles:'+idx,'Supplier invoice · '+(invoiceFiles(records,r,i).length||'Upload'))}${x.balance?button('post:'+idx,'Record payment'):''}${button('edit:'+idx,'Edit invoice')}${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''}</div>
         <details><summary>Payment schedule & history</summary>${ledger(x)}</details>
         <details><summary>Production timeline</summary><p>Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}</details>
       </div></details>`;
@@ -750,6 +837,7 @@
     }
     if(key==='new'&&!desk.open) desk.showModal();
     if(key==='merge') mergeEditor(rows[n]);
+    if(key==='supplierFiles') supplierFiles(rows[n]);
     if(key==='combine') combine(rows[n]);
     if(key==='close') desk.close();
     if(key==='open') {overview();if(!desk.open)desk.showModal();}
