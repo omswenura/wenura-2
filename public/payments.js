@@ -445,7 +445,7 @@
     const {number,orderId}=trigger.dataset;
     const record=resolveOrder(records,number,orderId);
     const dialog=document.getElementById('paymentOrder');
-    const back='<button type="button" class="secondary" autofocus>← Back to payment plan</button>';
+    const back='<button type="button" class="secondary" autofocus data-return-plan>← Back to payment plan</button>';
     dialog.innerHTML=`<form method="dialog">${back}</form><h2 id="paymentOrderTitle">${esc(number)}</h2><p role="alert">Could not verify this PO. Sync the workspace and try again.</p>`;
     if(record) {
       const {flow,next,done}=progress(record);
@@ -479,6 +479,7 @@
         ${fullCostSummary(record,record)}</details></section>
         <section><h3>Documents · ${docs.length}</h3>${docs.map(f=>`<p>${esc(f.original_name)} ${viewDocumentButton(record,f)}</p>`).join('')||'No attachments'}</section>`;
     }
+    dialog.querySelector('[data-return-plan]').onclick=()=>dialog.close();
     dialog.showModal();
     dialog.scrollTop=0;
   }
