@@ -242,17 +242,33 @@
     const ordered=alerts.slice().sort((a,b)=>priority(a)-priority(b)||
       (a.i.finished||'9999').localeCompare(b.i.finished||'9999'));
     const count=ordered.length+gaps.length;
-    const entries=ordered.map(x=>{
+    const groups=new Map();
+    function group(name) {
+      const key=(name||'').trim().toLowerCase();
+      if(!groups.has(key)) groups.set(key,{name:name||'Supplier missing',items:[],lines:[]});
+      return groups.get(key);
+    }
+    for(const x of ordered){
       const {i}=x;
       const label=x.overdue?'Overdue':x.due?'Due now':'Review';
       const when=x.pending[0]?.date;
       const reason=x.due?i.currency+' '+money(x.due):i.credit?'Credit due '+i.credit:'Check production';
-      return `<button type="button" class="payRow" data-pay="invoice:${rows.indexOf(x)}">
+      group(i.supplier).lines.push(`<button type="button" class="payRow" data-pay="invoice:${rows.indexOf(x)}">
         <span class="payTag p${priority(x)}">${label}</span>
-        <span><b>${esc(i.product)}</b><small>${esc(i.supplier)} · Invoice ${esc(labelFor(x.r,i))}</small></span>
-        <span><b>${esc(reason)}</b><small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`;
-    });
-    for(const r of gaps) entries.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
+        <span>${esc(i.product)}<small>${esc(labelFor(x.r,i))}</small></span>
+        <span>${esc(reason)}<small>${x.due&&when&&when!=='0000'?esc(when):'View invoice'} &rsaquo;</small></span></button>`);
+    }
+    for(const r of gaps) group(r.supplier).lines.push(`<button type="button" class="payRow" data-pay="new:${records.indexOf(r)}"><span class="payTag p2">Missing</span><span>${title(r)}</span><span>Add invoice &rsaquo;</span></button>`);
+    for(const x of rows) if(x.balance) group(x.i.supplier).items.push(x);
+    const entries=[...groups.values()].map(({name,items,lines})=>`
+      <div class="paySupplier">
+        <div class="paySupplierHead"><strong>${esc(name)}</strong>
+        ${[...byCurrency(items)].map(([code,t])=>`<div class="paySupplierTotals">
+          <span>Due now<b>${esc(code)} ${money(t.due)}</b></span>
+          <span>Outstanding<b>${esc(code)} ${money(t.balance)}</b></span>
+        </div>`).join('')}</div>
+        ${lines.join('')}
+      </div>`);
     const amounts=[...byCurrency(rows)].map(([code,t])=>
       `<span><b>${esc(code)}</b> Due now <b>${money(t.due)}</b> · Outstanding <b>${money(t.balance)}</b></span>`).join('');
     return `<svg class="walletArt" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7V6a2 2 0 0 1 2-2l12-2v5M5 7h14a2 2 0 0 1 2 2v3m0 5v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6q0 1 2 1Z"/><path d="M22 12h-5a2.5 2.5 0 0 0 0 5h5Z"/><circle cx="17.5" cy="14.5" r=".55" fill="currentColor"/></svg><details class="payStrip"><summary>
