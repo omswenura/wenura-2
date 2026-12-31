@@ -170,3 +170,21 @@ test('Mixed cartons report PCS independently while volume is incomplete',()=>{
   assert.equal(cartonMetric(items,'qty').total,null);
   assert.equal(cartonMetric(items,'micros').total,230003);
 });
+
+test('CBM per box updates totals and preserves manual carton volumes',()=>{
+  const {applyBoxVolume,receiptVolume,cartonMicros,cartonSum}=require('./public/stock');
+  const rows=[500,500,400,500].map(qty=>({qty,cbm:{value:''}}));
+  const sum=()=>cartonSum(rows.map(r=>({qty:r.qty,micros:cartonMicros(r.cbm.value)})));
+  applyBoxVolume(rows,'0.06');
+  assert.equal(sum().cbm,0.24);
+  rows[2].cbm.value='0.05';rows[2].customVolume=true;
+  applyBoxVolume(rows,'0.070001');
+  assert.deepEqual(sum(),{qty:1900,cbm:0.260003});
+  applyBoxVolume(rows,'');
+  assert.equal(sum(),null);assert.equal(rows[2].cbm.value,'0.05');
+  applyBoxVolume(rows,'0.06');
+  assert.equal(sum().cbm,0.23);
+  assert.equal(receiptVolume('0.060001',4),0.240004);
+  assert.equal(receiptVolume('0.06',0),'');
+  assert.equal(receiptVolume('0.0000001',4),'');
+});

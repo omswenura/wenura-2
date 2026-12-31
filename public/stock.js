@@ -79,6 +79,16 @@ function cartonMetric(items,key,preferred){
   return {values,missing,standard,total:!missing&&valid?sum:null,
     exceptions:standard==null?[]:items.filter(x=>counts.has(x[key])&&x[key]!==standard)};
 }
+function applyBoxVolume(entries,raw){
+  const micros=cartonMicros(raw);
+  for(const row of entries){
+    if(!row.customVolume)row.cbm.value=micros?micros/1e6:'';
+  }
+}
+function receiptVolume(raw,count){
+  const total=cartonMicros(raw)*count;
+  return Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(total)&&total>0?total/1e6:'';
+}
 function cartonMicros(raw){
   const value=Number(raw),units=Math.round(value*1e6);
   return Number.isSafeInteger(units)&&units>0&&units/1e6===value?units:0;
@@ -212,7 +222,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={applyBoxVolume,receiptVolume,cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -355,7 +365,7 @@ async function showNansha(message=''){
     ${field('Number of cartons','cartons',whole)}
     <div class="unitSummary"><label>Pieces per box<input name="perBox" ${out?'readonly':whole} placeholder="—" aria-describedby="qtyNote"></label><small id="qtyNote" hidden></small><select id="qtyStandard" aria-label="Standard PCS per box" hidden></select></div>
     ${field(out?'Quantity dispatched (pieces)':'Number of pieces','qty',whole)}
-    <div class="unitSummary"><label>CBM per box (m³)<input name="boxVolume" readonly placeholder="—" aria-describedby="microsNote"></label><small id="microsNote" hidden></small><select id="microsStandard" aria-label="Standard CBM per box" hidden></select></div>
+    <div class="unitSummary"><label>CBM per box (m³)<input name="boxVolume" ${out?'readonly':'type="number" inputmode="decimal" min="0.000001" step="0.000001"'} placeholder="—" aria-describedby="microsNote"></label><small id="microsNote" hidden></small><select id="microsStandard" aria-label="Standard CBM per box" hidden></select></div>
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
     </div>${out?'':'<button type="button" id="whDifferent" hidden aria-controls="whRows" aria-expanded="false">Enter PCS and CBM by carton</button><div id="whRows"></div>'}<div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
@@ -429,21 +439,24 @@ async function showNansha(message=''){
     const selected=()=>out&&fields.lot.value!==''?active[Number(fields.lot.value)]:null;
     const rate=$('whRate');
     let individual=false, entries=[];
+    let byVolume=false;
     const breakdown=()=>entries.map(({name,pcs,cbm})=>({name,qty:Number(pcs.value),micros:cartonMicros(cbm.value)}));
     function metricView(items,key,source){
       const pcs=key==='qty',unit=pcs?' pcs':' m³';
       const field=pcs?fields.perBox:fields.boxVolume;
       const note=$(key+'Note'),picker=$(key+'Standard');
       const display=n=>fmt(pcs?n:n/1e6);
-      const metric=cartonMetric(source?.details||items,key,source?.[key+'Standard']||Number(picker.value));
+      const typed=!pcs&&individual&&byVolume;
+      const preferred=typed?cartonMicros(field.value):Number(picker.value);
+      const metric=cartonMetric(source?.details||items,key,source?.[key+'Standard']||preferred);
       const {values,missing,standard,exceptions}=metric;
-      const manual=Number(picker.value);
+      const manual=preferred;
       picker.hidden=!individual||values.length<2;
       if(!picker.hidden){
         picker.replaceChildren(new Option('Auto · most frequent',''),...values.map(n=>new Option('Standard · '+display(n)+unit,String(n))));
       }
       picker.value=values.includes(manual)?String(manual):'';
-      field.value=standard==null?'':pcs?standard:standard/1e6;
+      if(!typed||document.activeElement!==field)field.value=standard==null?'':pcs?standard:standard/1e6;
       const included=source?new Set(items.map(x=>x.name)):null;
       const notes=exceptions.filter(x=>!included||included.has(x.name))
         .map(x=>x.name+' · '+display(x[key])+unit);
@@ -462,7 +475,11 @@ async function showNansha(message=''){
       rate.textContent=volume?'Total CBM: '+fmt(volume/1e6)+' m³':'Enter positive CBM for every carton, up to six decimal places.';
       return cartonSum(items);
     }
-    for(const key of ['qty','micros'])$(key+'Standard').onchange=recalcDetails;
+    $('qtyStandard').onchange=recalcDetails;
+    $('microsStandard').onchange=()=>{
+      byVolume=false;
+      recalcDetails();
+    };
     if(!out){
       const toggle=$('whDifferent'), panel=$('whRows');
       toggle.onclick=()=>{
@@ -474,6 +491,8 @@ async function showNansha(message=''){
         fields.mark.readOnly=fields.perBox.readOnly=fields.qty.readOnly=fields.volume.readOnly=individual;
         if(!individual){
           entries=[];
+          byVolume=false;
+          fields.boxVolume.value='';
           for(const key of ['qty','micros']){
             $(key+'Note').hidden=$(key+'Standard').hidden=true;
             $(key+'Standard').replaceChildren();
@@ -483,7 +502,7 @@ async function showNansha(message=''){
         }
         fields.perBox.value='';
         const defaults=cartonDefaults(fields.mark.value,+fields.qty.value,+fields.volume.value);
-        panel.innerHTML='<p>Check every carton. Edit the values that differ. Totals update automatically.</p><div class="whLine"><b>Carton</b><b>PCS</b><b>CBM (m³)</b></div>';
+        panel.innerHTML='<p>Enter CBM per box above, then change any carton that differs. Individually edited CBM values are preserved.</p><div class="whLine"><b>Carton</b><b>PCS</b><b>CBM (m³)</b></div>';
         entries=defaults.map(({name,qty,micros})=>{
           const row=document.createElement('div');
           row.className='whLine';
@@ -492,7 +511,9 @@ async function showNansha(message=''){
           pcs.value=qty??'';
           cbm.value=micros?micros/1e6:'';
           panel.append(row);
-          return {name,pcs,cbm};
+          const entry={name,pcs,cbm,customVolume:false};
+          cbm.oninput=()=>{entry.customVolume=cbm.value!=='';};
+          return entry;
         });
         panel.oninput=recalcDetails;
         recalcDetails();
@@ -510,6 +531,11 @@ async function showNansha(message=''){
         return;
       }
       const l=selected(), count=Number(fields.cartons.value);
+      if(!out&&byVolume){
+        fields.volume.value=receiptVolume(fields.boxVolume.value,count);
+        rate.textContent=fields.volume.value?fmt(count)+' cartons × '+fields.boxVolume.value+' m³ = '+fields.volume.value+' m³':'Enter cartons and CBM per box.';
+        return;
+      }
       const total=out?l?.volume:Number(fields.volume.value),boxes=out?l?.boxes:count;
       const unit=cartonCBM(total,boxes);
       fields.boxVolume.value=unit??'';
@@ -563,7 +589,13 @@ async function showNansha(message=''){
     fields.qty.oninput=()=>updatePieces('qty');
     if(!out){
       fields.perBox.oninput=()=>updatePieces('perBox');
-      fields.volume.oninput=updateVolume;
+      fields.volume.oninput=()=>{byVolume=false;updateVolume();};
+      fields.boxVolume.oninput=()=>{
+        byVolume=true;
+        if(individual)applyBoxVolume(entries,fields.boxVolume.value);
+        updateVolume();
+      };
+      fields.boxVolume.onblur=()=>{if(individual)recalcDetails();};
       function syncCartons(){
         const range=shippingRange(fields.mark.value);
         $('whDifferent').hidden=cartonRange(fields.mark.value).length<2;
