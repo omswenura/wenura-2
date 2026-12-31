@@ -92,3 +92,16 @@ test('Stock IN suggests catalogue and order suppliers even before the first rece
   assert.deepEqual(warehouseSupplierNames(['AC 10',' AC 2 '], ['ac  2','Beta',null], []), ['AC 2','AC 10','Beta']);
   assert.deepEqual(warehouseSupplierNames([], ['  ',undefined], ['Nova','NOVA','x'.repeat(121)]), ['Nova']);
 });
+
+test('Receipt marks count both endpoints without expanding large ranges',()=>{
+  const {shippingRange,cartonRange}=require('./public/stock');
+  for(const separator of [' - ',' – ','—','-']){
+    const mark=' WX19-07'+separator+'WX19-10 ';
+    assert.equal(shippingRange(mark).count,4);
+    assert.deepEqual(cartonRange(mark),['WX19-07','WX19-08','WX19-09','WX19-10']);
+  }
+  assert.equal(shippingRange('WX19-07 - WX19-07').count,1);
+  assert.equal(shippingRange('WX19-001 - WX19-600').count,600);
+  for(const mark of ['WX19-07','WX19-10 - WX19-07','WX19-07 - WX20-10','WX19-07 - '])
+    assert.equal(shippingRange(mark),null);
+});

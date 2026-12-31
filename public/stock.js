@@ -24,11 +24,17 @@ function checkMovement(rows, move) {
 
 
 // Versioned reference fits the existing private ledger schema. OUT links to its immutable IN.
-function cartonRange(mark){
-  const m=/^(.+?-)(\d+)\s*[-–—]\s*(.+?-)(\d+)$/.exec(mark);
-  if(!m||m[1]!==m[3])return [];
+function shippingRange(mark){
+  const m=/^(.+?-)(\d+)\s*[-–—]\s*(.+?-)(\d+)$/.exec(mark.trim());
+  if(!m||m[1]!==m[3])return null;
   const count=Number(m[4])-Number(m[2])+1;
-  if(!Number.isSafeInteger(+m[4])||count<1||count>500)return [];
+  if(!Number.isSafeInteger(+m[4])||count<1||count>999999999)return null;
+  return {m,count};
+}
+function cartonRange(mark){
+  const range=shippingRange(mark);
+  if(!range||range.count>500)return [];
+  const {m,count}=range;
   return Array.from({length:count},(_,i)=>m[1]+String(+m[2]+i).padStart(m[2].length,'0'));
 }
 function availableCartons(l){
@@ -125,7 +131,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -362,7 +368,18 @@ async function showNansha(message=''){
     }
     fields.cartons.oninput=()=>{updatePieces();updateVolume();};
     fields.qty.oninput=()=>updatePieces(false);
-    if(!out)fields.volume.oninput=updateVolume;
+    if(!out){
+      fields.volume.oninput=updateVolume;
+      function syncCartons(){
+        const range=shippingRange(fields.mark.value);
+        if(range || fields.cartons.readOnly) fields.cartons.value=range?.count ?? '';
+        fields.cartons.readOnly=!!range;
+        fields.cartons.title=range?'Calculated from the shipping mark. Edit the range to change the carton count.':'';
+        updatePieces();
+        updateVolume();
+      }
+      fields.mark.oninput=fields.mark.onchange=syncCartons;
+    }
     updateVolume();updatePieces();
     if(out){
       const update=()=>{
