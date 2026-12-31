@@ -146,6 +146,9 @@ async function showNansha(message=''){
   $('recordMeta').textContent='Inventory and dispatches · China local dates';
   $('screen').innerHTML=`<section id="wh"><style>
   #wh{min-width:0;color:#24242a;font-size:14px}
+  #whSuppliers{position:absolute;top:100%;left:0;right:0;z-index:10;max-height:220px;overflow:auto;background:white;color:#26262b;border:1px solid #ccc;border-radius:9px;box-shadow:0 6px 18px #0002;font-size:14px;padding:5px;overflow-wrap:anywhere}
+  #whSuppliers [role=option]{cursor:pointer;padding:11px;border-radius:6px}
+  #whSuppliers [role=option]:hover,#whSuppliers [aria-selected=true]{background:#ffe9ef;color:#a10024}
   #wh .box{background:white;border:1px solid #dedee4;border-radius:15px;padding:clamp(12px,2vw,24px);margin:14px 0;min-width:0}
   #wh .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
   #wh .stats,#wh .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px}
@@ -246,7 +249,7 @@ async function showNansha(message=''){
     <div class="fields">
     ${field('Date in China','date','type="date" max="'+today+'" value="'+today+'"')}
     ${out?choice('Destination','party',['Sri Lanka','UAE'])+choice('Shipping method','method',['Air freight','Sea freight']):
-      field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+field('Supplier','party','maxlength="120" list="whSuppliers" autocomplete="off" placeholder="Choose or type a supplier"')+field('Product description','description','maxlength="60"')}
+      field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+'<div style="position:relative;min-width:0">'+field('Supplier','party','maxlength="120" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="whSuppliers" autocomplete="off" placeholder="Search suppliers"')+'<div id="whSuppliers" role="listbox" aria-label="Matching suppliers" hidden></div></div>'+field('Product description','description','maxlength="60"')}
     ${field(out?'Dispatch shipping mark':'Shipping mark','mark','maxlength="48"')}
     ${field('Number of cartons','cartons',whole)}
     <label>Pieces per box<input name="perBox" readonly placeholder="—"></label>
@@ -254,21 +257,72 @@ async function showNansha(message=''){
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
     </div><div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
-    ${out?'':'<datalist id="whSuppliers"></datalist>'}
     <div role="alert"></div><button class="save">Review ${out?'dispatch':'receipt'}</button></form>`;
     const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('[role=alert]');
     if (!out) {
-      const suggestions = form.querySelector('#whSuppliers');
+      const input = fields.party, list = form.querySelector('#whSuppliers');
       const saved = state.records.map(record => record.supplier);
       const received = lots.map(lot => lot.supplier);
-      const populate = choices => {
-        const names = warehouseSupplierNames(choices, saved, received);
-        suggestions.replaceChildren(...names.map(name => new Option(name, name)));
+      let names = warehouseSupplierNames(saved, received), loading = true, index = -1;
+      const close = () => {
+        index = -1;
+        list.hidden = true;
+        input.setAttribute('aria-expanded','false');
+        input.removeAttribute('aria-activedescendant');
       };
-      populate([]);
-      void Workspace.supplierChoices().then(choices => {
-        if (form.isConnected) populate(choices);
-      }, () => { /* Keep saved and received suppliers if the catalogue is unavailable. */ });
+      function choose(item) {
+        input.value = item.textContent;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        close();
+      }
+      function draw() {
+        close();
+        const words = input.value.toLowerCase().trim().split(/\s+/);
+        const matches = names.filter(name => words.every(word => name.toLowerCase().includes(word)));
+        list.replaceChildren();
+        for (const name of matches) {
+          const item = document.createElement('div');
+          item.id = 'whChoice' + list.children.length;
+          item.setAttribute('role','option');
+          item.textContent = name;
+          item.onclick = () => choose(item);
+          list.append(item);
+        }
+        if (!matches.length) list.textContent = loading ? 'Loading suppliers…' : 'No match. You can enter a new supplier.';
+        list.hidden = false;
+        input.setAttribute('aria-expanded','true');
+      }
+      list.onmousedown = e => e.preventDefault();
+      input.onfocus = input.onclick = input.oninput = draw;
+      input.onblur = close;
+      input.onkeydown = e => {
+        if (e.isComposing) return;
+        if (e.key === 'Escape') return close();
+        if (e.key === 'Enter' && !list.hidden) {
+          e.preventDefault();
+          if (index >= 0) choose(list.children[index]);
+          else if (list.children.length === 1) choose(list.firstElementChild);
+          else close();
+          return;
+        }
+        if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
+        if (list.hidden) draw();
+        const n = list.children.length;
+        if (!n) return;
+        list.children[index]?.removeAttribute('aria-selected');
+        index = e.key === 'ArrowDown' ? (index+1)%n : index <= 0 ? n-1 : index-1;
+        const item = list.children[index];
+        item.setAttribute('aria-selected','true');
+        input.setAttribute('aria-activedescendant',item.id);
+        item.scrollIntoView({block:'nearest'});
+      };
+      void Workspace.supplierChoices().catch(() => []).then(choices => {
+        if (!form.isConnected) return;
+        loading = false;
+        names = warehouseSupplierNames(choices, saved, received);
+        if (!list.hidden) draw();
+      });
     }
     const selected=()=>out&&fields.lot.value!==''?active[Number(fields.lot.value)]:null;
     const rate=$('whRate');
