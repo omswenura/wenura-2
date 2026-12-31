@@ -123,3 +123,28 @@ test('Receipt quantity follows the last edited field and carton range',()=>{
     f.perBox.value=value; calculate('perBox'); assert.equal(f.qty.value,'');
   }
 });
+
+test('Nansha preserves actual PCS and CBM across mixed carton dispatches',()=>{
+  const {cartonSum,cartonDefaults,warehouseLots,pickedCartons,availableCartons}=require('./public/stock');
+  const mark='WX19-07 - WX19-10';
+  const items=cartonDefaults(mark,1000,0.4);
+  assert.equal(items.length,4);
+  assert.deepEqual(cartonSum(cartonDefaults(mark,1000,0.333333)),{qty:1000,cbm:0.333333});
+  assert.equal(cartonSum(cartonDefaults(mark,901,0.4)),null);
+  items[3]={name:'WX19-10',qty:150,micros:65000};
+  assert.deepEqual(cartonSum(items),{qty:900,cbm:0.365});
+  const incoming={...receipt,id:'a',qty:900,ref:'N1'+JSON.stringify([mark,4,0.365,1,'Buds']),cartonData:JSON.stringify(items)};
+  const lot=warehouseLots([incoming]).lots[0];
+  assert.deepEqual(cartonSum(pickedCartons(lot,['WX19-10'])),{qty:150,cbm:0.065});
+  assert.deepEqual(cartonSum(pickedCartons(lot,availableCartons(lot))),{qty:900,cbm:0.365});
+  const sent={...shipment,id:'b',qty:400,ref:'N1'+JSON.stringify(['Dispatch',2,0.165,1,'a',1,'0,3'])};
+  const partial=warehouseLots([sent,incoming]).lots[0];
+  assert.deepEqual(availableCartons(partial),['WX19-08','WX19-09']);
+  assert.equal(partial.left,500);assert.equal(partial.volume,0.2);
+  assert.throws(()=>pickedCartons(partial,['WX19-10']));
+  const rest={...shipment,id:'c',qty:500,ref:'N1'+JSON.stringify(['Rest',2,0.2,1,'a',0,'1-2'])};
+  const empty=warehouseLots([incoming,sent,rest]).lots[0];
+  assert.deepEqual([empty.left,empty.boxes,empty.volume],[0,0,0]);
+  assert.throws(()=>warehouseLots([{...incoming,qty:901}]));
+  assert.throws(()=>warehouseLots([incoming,{...sent,qty:450}]));
+});

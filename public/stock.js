@@ -61,6 +61,36 @@ function decodeCartons(all,code){
   const runs=code.split(',').map(r=>r.split('-').map(Number));
   return all.filter((_,i)=>runs.some(([a,b=a])=>i>=a&&i<=b));
 }
+function cartonSum(items){
+  let qty=0, micros=0;
+  for(const item of items){
+    if(!item || !Number.isSafeInteger(item.qty) || item.qty<1 ||
+       !Number.isSafeInteger(item.micros) || item.micros<1)return null;
+    qty+=item.qty;
+    micros+=item.micros;
+  }
+  if(!qty||qty>999999999||!Number.isSafeInteger(micros))return null;
+  return {qty,cbm:micros/1e6};
+}
+function cartonDefaults(mark,qty,volume){
+  const marks=cartonRange(mark), unit=cartonPieces(qty,marks.length);
+  const total=Math.round(volume*1e6);
+  return marks.map((name,i)=>({name,qty:unit,micros:Math.floor(total/marks.length)+(i<total%marks.length?1:0)}));
+}
+function readCartons(receipt){
+  const items=JSON.parse(receipt.cartonData), marks=cartonRange(receipt.mark);
+  const total=Array.isArray(items)&&cartonSum(items);
+  if(!total||items.length!==receipt.cartons||items.length!==marks.length||
+    items.some((item,i)=>item.name!==marks[i])||total.qty!==receipt.qty||total.cbm!==receipt.cbm)
+    throw Error('Check carton details for '+receipt.mark);
+  return items;
+}
+function pickedCartons(lot,chosen){
+  const available=new Set(availableCartons(lot));
+  const items=lot.details.filter(item=>chosen.includes(item.name)&&available.has(item.name));
+  if(!chosen.length||items.length!==chosen.length)throw Error('Check the selected carton numbers.');
+  return items;
+}
 function warehouseLots(rows,packing={}) {
   const records = rows.map(m=>{
     const x={...m,mark:m.ref, supplier:m.kind==='IN'?m.party:'',description:'',packing:'Unknown'};
@@ -80,6 +110,7 @@ function warehouseLots(rows,packing={}) {
         x.method=item+' freight';
       }
     }
+    if(x.kind==='IN'&&x.cartonData)x.details=readCartons(x);
     return x;
   });
   const lots=records.filter(x=>x.kind==='IN').map(x=>({...x,left:x.qty,boxes:x.cartons,volume:x.cbm,exits:[]}));
@@ -91,6 +122,12 @@ function warehouseLots(rows,packing={}) {
     Object.assign(out,{supplier:l.supplier,description:l.description,original:l.mark});
     l.left-=out.qty;
     out.picked=decodeCartons(cartonRange(l.mark),out.code);
+    if(l.details){
+      out.details=pickedCartons(l,out.picked);
+      const exact=cartonSum(out.details);
+      if(exact.qty!==out.qty||exact.cbm!==out.cbm||out.details.length!==out.cartons)
+        throw Error('Check dispatched cartons for '+l.mark);
+    }
     l.exits.push(out);
     if(l.left<0) throw Error('Review unmatched dispatches for '+l.sku);
     if(l.boxes!=null) l.boxes=out.cartons==null?null:l.boxes-out.cartons;
@@ -153,7 +190,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -177,6 +214,10 @@ async function showNansha(message=''){
   #whSuppliers{position:absolute;top:100%;left:0;right:0;z-index:10;max-height:220px;overflow:auto;background:white;color:#26262b;border:1px solid #ccc;border-radius:9px;box-shadow:0 6px 18px #0002;font-size:14px;padding:5px;overflow-wrap:anywhere}
   #whSuppliers [role=option]{cursor:pointer;padding:11px;border-radius:6px}
   #whSuppliers [role=option]:hover,#whSuppliers [aria-selected=true]{background:#ffe9ef;color:#a10024}
+  #wh .whLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:center;padding:5px 0;overflow-wrap:anywhere}
+  #wh .whLine input{width:100%;min-width:0}
+  #wh #whDifferent{margin-top:12px;color:#ab0026}
+  #wh #whDifferent[hidden]{display:none}
   #wh .box{background:white;border:1px solid #dedee4;border-radius:15px;padding:clamp(12px,2vw,24px);margin:14px 0;min-width:0}
   #wh .bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
   #wh .stats,#wh .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:12px}
@@ -229,7 +270,13 @@ async function showNansha(message=''){
   const fmt=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:6});
   const sum=(a,k)=>fmt(a.reduce((s,l)=>s+l[k],0));
   const product=l=>`<b>${esc(l.sku)}</b><small>${esc(l.description)}</small>`;
-  const mark=l=>esc(l.mark||'Not recorded');
+  const mark=l=>{
+    const label=esc(l.mark||'Not recorded');
+    if(!l.details)return label;
+    const remaining=l.exits?new Set(availableCartons(l)):null;
+    const items=remaining?l.details.filter(item=>remaining.has(item.name)):l.details;
+    return label+'<details><summary>Carton details</summary>'+items.map(item=>'<small>'+esc(item.name)+' · '+fmt(item.qty)+' pcs · '+fmt(item.micros/1e6)+' m³</small>').join('')+'</details>';
+  };
   const table=(names,lines)=>lines.length?`<div class="scroll"><table><thead><tr>${names.map(n=>'<th>'+n+'</th>').join('')}</tr></thead><tbody>${lines.map(c=>'<tr>'+c.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:'<p>No matching records.</p>';
   const search=l=>[l.sku,l.description,l.supplier,l.mark,l.ref,l.party,l.method,l.original,...(l.picked||[]),...cartonRange(l.mark),l.packing,...(l.exits||[]).map(e=>e.mark)].join(' ').toUpperCase();
   const names=['Current stock','Stock IN','Stock OUT','History'];
@@ -262,7 +309,7 @@ async function showNansha(message=''){
         return;
       }
       results.innerHTML='<div class="stats" style="margin-top:16px">'+[['Pieces on hand',sum(list,'left')],['Products',new Set(list.map(l=>l.sku)).size],['Cartons',list.every(l=>l.boxes!=null)?sum(list,'boxes'):'Incomplete'],['CBM (m³)',list.every(l=>l.volume!=null)?sum(list,'volume'):'Incomplete']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
-      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>'+(l.boxes?'<small>'+(cartonPieces(l.left,l.boxes)==null?'Uneven pack':fmt(cartonPieces(l.left,l.boxes))+' / box')+'</small>':''),fmt(l.boxes),fmt(l.volume)+(l.boxes&&l.volume?'<small>'+fmt(cartonCBM(l.volume,l.boxes))+' / box</small>':''),esc(l.packing),'<button class="send">Send out</button>']));
+      table(['Product','Supplier','Receipt mark','Pieces left','Cartons','CBM','Packing','Action'],list.map(l=>[product(l),esc(l.supplier),mark(l)+'<small>'+esc(l.date)+'</small>'+(l.exits.length?'<details><summary>Sent '+fmt(l.qty-l.left)+'</summary>'+l.exits.map(e=>'<small>'+mark(e)+(e.picked?.length?' (boxes '+esc(e.picked.join(', '))+')':'')+' · '+fmt(e.qty)+'</small>').join('')+'</details>':''),'<span class="num">'+fmt(l.left)+'</span>'+(l.boxes&&!l.details?'<small>'+(cartonPieces(l.left,l.boxes)==null?'Uneven pack':fmt(cartonPieces(l.left,l.boxes))+' / box')+'</small>':''),fmt(l.boxes),fmt(l.volume)+(l.boxes&&l.volume&&!l.details?'<small>'+fmt(cartonCBM(l.volume,l.boxes))+' / box</small>':''),esc(l.packing),'<button class="send">Send out</button>']));
       results.querySelectorAll('.send').forEach((b,j)=>b.onclick=()=>view(2,list[j]));
     };
     $('whFind').oninput=draw;$('whFilter').onchange=draw;draw();
@@ -284,7 +331,7 @@ async function showNansha(message=''){
     ${field(out?'Quantity dispatched (pieces)':'Number of pieces','qty',whole)}
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
-    </div><div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
+    </div>${out?'':'<button type="button" id="whDifferent" hidden aria-controls="whRows" aria-expanded="false">Enter PCS and CBM by carton</button><div id="whRows"></div>'}<div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
     <div role="alert"></div><button class="save">Review ${out?'dispatch':'receipt'}</button></form>`;
     const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('[role=alert]');
     if (!out) {
@@ -354,7 +401,56 @@ async function showNansha(message=''){
     }
     const selected=()=>out&&fields.lot.value!==''?active[Number(fields.lot.value)]:null;
     const rate=$('whRate');
+    let individual=false, entries=[];
+    const breakdown=()=>entries.map(({name,pcs,cbm})=>({name,qty:Number(pcs.value),micros:Math.round(Number(cbm.value)*1e6)}));
+    function recalcDetails(){
+      const total=cartonSum(breakdown());
+      fields.qty.value=total?.qty??'';
+      fields.volume.value=total?.cbm??'';
+      $('whPieces').textContent=total?fmt(total.qty)+' pcs across '+entries.length+' cartons':'Enter positive whole PCS and CBM for every carton. Check the total if it exceeds 999,999,999 pieces.';
+      rate.textContent=total?'Total CBM: '+fmt(total.cbm)+' m³':'';
+      return total;
+    }
+    if(!out){
+      const toggle=$('whDifferent'), panel=$('whRows');
+      toggle.onclick=()=>{
+        if(individual && !confirm('Remove individual carton values and return to standard packing?'))return;
+        individual=!individual;
+        toggle.textContent=individual?'Return to standard packing':'Enter PCS and CBM by carton';
+        toggle.setAttribute('aria-expanded',String(individual));
+        panel.replaceChildren();
+        fields.mark.readOnly=fields.perBox.readOnly=fields.qty.readOnly=fields.volume.readOnly=individual;
+        if(!individual){
+          entries=[];
+          fields.perBox.value=fields.qty.value=fields.volume.value='';
+          updatePieces();updateVolume();return;
+        }
+        fields.perBox.value='';
+        const defaults=cartonDefaults(fields.mark.value,+fields.qty.value,+fields.volume.value);
+        panel.innerHTML='<p>Check every carton. Edit the values that differ. Totals update automatically.</p><div class="whLine"><b>Carton</b><b>PCS</b><b>CBM (m³)</b></div>';
+        entries=defaults.map(({name,qty,micros})=>{
+          const row=document.createElement('div');
+          row.className='whLine';
+          row.innerHTML='<strong>'+esc(name)+'</strong><input required '+whole+' aria-label="'+esc(name)+' PCS"><input required type="number" min="0.000001" step="0.000001" aria-label="'+esc(name)+' CBM">';
+          const [pcs,cbm]=row.querySelectorAll('input');
+          pcs.value=qty??'';
+          cbm.value=micros?micros/1e6:'';
+          panel.append(row);
+          return {name,pcs,cbm};
+        });
+        panel.oninput=recalcDetails;
+        recalcDetails();
+      };
+    }
     function updateVolume(){
+      if(individual){recalcDetails();return;}
+      if(out&&selected()?.details){
+        const exact=chosen.length?cartonSum(pickedCartons(selected(),chosen)):null;
+        fields.volume.readOnly=true;
+        fields.volume.value=exact?.cbm??'';
+        rate.textContent=exact?'Selected cartons: '+fmt(exact.cbm)+' m³':'Choose the cartons to dispatch.';
+        return;
+      }
       const l=selected(), count=Number(fields.cartons.value);
       const total=out?l?.volume:Number(fields.volume.value),boxes=out?l?.boxes:count;
       const unit=cartonCBM(total,boxes);
@@ -370,6 +466,15 @@ async function showNansha(message=''){
     let options=[],chosen=[];
     const calculateReceipt=out?null:receiptPieces(fields);
     function updatePieces(recalculate=true){
+      if(individual)return;
+      if(out&&selected()?.details){
+        const items=chosen.length?pickedCartons(selected(),chosen):[];
+        fields.qty.readOnly=true;
+        fields.qty.value=cartonSum(items)?.qty??'';
+        fields.perBox.value=items.length?items.every(x=>x.qty===items[0].qty)?fmt(items[0].qty):'Varies':'';
+        $('whPieces').textContent=items.length?'Using recorded PCS and CBM for the selected cartons.':'';
+        return;
+      }
       if(!out){
         $('whPieces').textContent=calculateReceipt(recalculate);
         return;
@@ -400,6 +505,7 @@ async function showNansha(message=''){
       fields.volume.oninput=updateVolume;
       function syncCartons(){
         const range=shippingRange(fields.mark.value);
+        $('whDifferent').hidden=cartonRange(fields.mark.value).length<2;
         if(range || fields.cartons.readOnly) fields.cartons.value=range?.count ?? '';
         fields.cartons.readOnly=!!range;
         fields.cartons.title=range?'Calculated from the shipping mark. Edit the range to change the carton count.':'';
@@ -447,7 +553,9 @@ async function showNansha(message=''){
         }
         for(const n of options){
           const btn=document.createElement('button');
-          btn.type='button';btn.textContent=n;
+          btn.type='button';
+          const detail=l.details?.find(item=>item.name===n);
+          btn.textContent=detail?n+' · '+fmt(detail.qty)+' pcs · '+fmt(detail.micros/1e6)+' m³':n;
           btn.onclick=()=>{chosen=options.filter(v=>v===n?!chosen.includes(v):chosen.includes(v));sync();};
           numbers.append(btn);
         }
@@ -461,6 +569,8 @@ async function showNansha(message=''){
     form.onsubmit=async event=>{
       event.preventDefault();
       if(busy)return;
+      if(individual&&!recalcDetails()){error.textContent='Check the individual carton values.';return;}
+      if(out&&selected()?.details)updatePieces();
       updateVolume();
       const x=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
       const l=selected(),sku=out?l.sku:x.sku.toUpperCase().replace(/\s*-\s*|[ /]+/g,'-');
@@ -473,6 +583,7 @@ async function showNansha(message=''){
         data.push(selectionCode(cartonRange(l.mark),chosen));
       }
       const m={id:crypto.randomUUID(),sku,date:x.date,kind:out?'OUT':'IN',qty,party:x.party,ref:'N1'+JSON.stringify(data),before:totals.get(sku)?.balance||0};
+      if(individual)m.cartonData=JSON.stringify(breakdown());
       error.textContent= !/^[A-Z0-9][A-Z0-9._-]{0,79}$/.test(sku)?'Use letters, digits, periods, underscores or hyphens in the SKU.':
         !x.mark||!x.party||(!out&&!x.description)?'Enter all required details.':
         !(volume>0)?'Check the carton count and total CBM.':
@@ -481,7 +592,7 @@ async function showNansha(message=''){
         (records.some(r=>r.kind===m.kind&&r.sku===sku&&r.mark.toUpperCase()===x.mark.toUpperCase()&&r.party.toUpperCase()===x.party.toUpperCase()&&r.date===x.date&&(!out||r.source===l.id))?'This shipping mark already exists for this product and date. Check History.':'')||
         checkMovement(rows,m)||'';
       if(error.textContent)return;
-      const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(chosen.length?chosen.join(', '):l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
+      const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(chosen.length?chosen.join(', '):l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,...(individual&&entries.length<=12?breakdown().map(item=>item.name+' · '+item.qty+' pcs · '+item.micros/1e6+' m³'):[]),boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
       if(!confirm(summary))return;
       busy=true;refresh.disabled=true;
       for(const f of fields)f.disabled=true;
