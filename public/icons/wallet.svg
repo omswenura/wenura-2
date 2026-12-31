@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 108">
+<defs>
+<linearGradient id="a" x2=".8" y2="1"><stop stop-color="#a5ffed"/><stop offset=".5" stop-color="#31ceba"/><stop offset="1" stop-color="#087777"/></linearGradient>
+<linearGradient id="b" x2=".6" y2="1"><stop stop-color="#fffce3"/><stop offset="1" stop-color="#ffa632"/></linearGradient>
+<g id="coin"><circle r="17" fill="#d87b25" cy="3"/><circle r="17" fill="url(#b)"/><circle r="13" stroke="#ee9d38" fill="none"/><path stroke="#ba6c1f" stroke-width="2.5" stroke-linecap="round" fill="none" d="M4-6c-12-4-12 5-4 6s8 10-4 6M0-10v20"/></g>
+</defs>
+<ellipse cx="82" cy="95" rx="69" ry="10" fill="#001d2a" opacity=".4"/>
+<g transform="rotate(-9 80 55)">
+<rect x="26" y="22" width="103" height="68" rx="11" fill="#053a48" stroke="#5ce2c8" stroke-width="3"/>
+<g transform="rotate(-12 71 31)"><rect x="39" y="8" width="76" height="46" rx="6" fill="url(#b)"/><path stroke="#af6220" stroke-width="7" d="M39 19h76"/></g>
+<rect x="48" y="22" width="76" height="41" rx="6" fill="#effffd"/><path d="M55 29h36" stroke="#4cc2af" stroke-width="3"/>
+<rect x="25" y="35" width="105" height="63" rx="11" fill="url(#a)" stroke="#b8fff3" stroke-width="1.5"/>
+<rect x="30" y="40" width="95" height="53" rx="8" fill="none" stroke="#046264" stroke-dasharray="3 3"/>
+<rect x="97" y="55" width="39" height="24" rx="9" fill="#074258" stroke="#68e7d4" stroke-width="2"/>
+<circle cx="109" cy="67" r="5" fill="url(#b)"/></g>
+<use href="#coin" x="36" y="83"/><use href="#coin" transform="translate(132 22) rotate(18) scale(.72)"/>
+</svg>

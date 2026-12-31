@@ -369,3 +369,52 @@
   #workspaceApp:has(.overview-dashboard) .overviewTools button.primary{padding:0 8px}
   .overviewTools .nansha-feature h2,.overviewTools #paymentBar .paymentTitle{font-size:16px}
 }
+
+/* Dashboard summaries. Keep expanded invoice details on the light surface. */
+#workspaceApp:has(.overview-dashboard) .overviewTools {
+  & :is(.nansha-feature,#paymentBar:not(:has(details[open]))) {
+    --art:url('icons/depot.svg');--base:#470821;--mid:#94062e;--glow:#ec2349;--light:#ffd8df;
+    display:grid;grid-template-columns:minmax(0,1fr) 114px;gap:8px;padding:18px 16px 16px 22px;
+    min-height:148px;color:white;border:0;border-radius:22px;
+    background:radial-gradient(ellipse at 97% 16%,var(--glow),transparent 62%),linear-gradient(110deg,var(--base),var(--mid));
+    box-shadow:0 8px 18px #1423381a,inset 0 1px #ffffff36;
+  }
+  & #paymentBar:not(:has(details[open])){--art:url('icons/wallet.svg');--base:#062537;--mid:#00515b;--glow:#00a597;--light:#b6f5ec}
+  & :is(.nansha-feature,#paymentBar:not(:has(details[open])))::after{
+    inset:0;width:auto;border-radius:inherit;opacity:1;mask-image:none;
+    background:var(--art) right 15px top 8px/120px auto no-repeat,
+      repeating-radial-gradient(circle at calc(100% - 72px) 42%,transparent 0 17px,#ffffff14 18px,transparent 19px 28px);
+    pointer-events:none
+  }
+  & :is(.nansha-feature>svg,#paymentBar .walletArt){display:none}
+  & :is(.nansha-feature,#paymentBar:not(:has(details[open]))) button.primary{
+    grid-column:2;align-self:end;justify-self:center;color:var(--base);background:white;
+    min-height:34px;height:auto;padding:0 18px;box-shadow:0 4px 12px #0002;border-radius:30px
+  }
+  & :is(.nansha-feature,#paymentBar:not(:has(details[open]))) button.primary:hover{background:var(--light)}
+  & :is(.nansha-feature h2,#paymentBar details:not([open]) .paymentTitle){color:white;font-size:19px;letter-spacing:-.03em}
+  & #whSummary{margin-top:12px;column-gap:18px}
+  & #whSummary>div strong{font-size:26px;color:white}
+  & #whSummary>div+div{border-color:#ffffff40;padding-left:18px}
+  & #whSummary :is(small,span){color:var(--light)}
+  & #whSummary footer{margin-top:4px}
+  & #whSummary button{background:#ffffffed}
+  & #paymentBar details:not([open]){align-self:center}
+  & #paymentBar details:not([open]) summary{gap:6px}
+  & #paymentBar details:not([open]) .paymentTitle{flex-basis:100%;padding:0}
+  & #paymentBar details:not([open]) .paymentTitle:after{color:var(--light)}
+  & #paymentBar details:not([open]) summary em{color:#ffe0aa}
+  & #paymentBar details:not([open]) summary span{color:var(--light)}
+  & #paymentBar details:not([open]) summary .paymentFigures{margin-top:5px}
+  & #paymentBar details:not([open]) summary .paymentFigures strong b{color:white;font-size:18px}
+  & #paymentBar details:not([open]) summary .paymentFigures strong{color:var(--light)}
+}
+@container overview (max-width:465px) {
+  #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar:not(:has(details[open]))) {
+    grid-template-columns:minmax(0,1fr) 80px;padding:15px 10px 14px 16px;gap:4px;
+    &::after{background-size:91px auto,auto;background-position:right 6px top 17px,center}
+    & button.primary{position:static;padding:0 12px}
+    & :is(h2,.paymentTitle){font-size:17px}
+  }
+  #workspaceApp:has(.overview-dashboard) .overviewTools #paymentBar details:not([open]) summary .paymentFigures strong b{font-size:15px}
+}
