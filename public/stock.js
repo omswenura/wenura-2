@@ -121,6 +121,28 @@ function cartonCBM(total,boxes,count=1){
   const n=BigInt(boxes);
   return Number((BigInt(units)*BigInt(count)+n/2n)/n)/1e6;
 }
+function receiptPieces(fields){
+  let byBox=false;
+  function calculate(){
+    const boxes=Number(fields.cartons.value);
+    if(byBox){
+      const unit=Number(fields.perBox.value);
+      const total=boxes*unit;
+      const valid=[boxes,unit].every(n=>Number.isSafeInteger(n)&&n>0);
+      fields.qty.value=valid&&total<=999999999?total:'';
+      if(valid&&total>999999999)return 'Total exceeds 999,999,999 pieces. Check the quantities.';
+    }else{
+      fields.perBox.value=cartonPieces(Number(fields.qty.value),boxes)??'';
+    }
+    if(!fields.qty.value||!boxes)return '';
+    if(!fields.perBox.value)return 'Pieces do not divide evenly. Partial dispatches will require actual counts.';
+    return boxes+' × '+fields.perBox.value+' = '+fields.qty.value+' pieces.';
+  }
+  return source=>{
+    if(source==='perBox'||source==='qty')byBox=source==='perBox';
+    return calculate();
+  };
+}
 function cartonPieces(pieces,boxes,count=1){
   if(![pieces,boxes,count].every(n=>Number.isSafeInteger(n)&&n>0)||count>boxes)return null;
   if(count===boxes)return pieces;
@@ -131,7 +153,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -258,7 +280,7 @@ async function showNansha(message=''){
       field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+'<div style="position:relative;min-width:0">'+field('Supplier','party','maxlength="120" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="whSuppliers" autocomplete="off" placeholder="Search suppliers"')+'<div id="whSuppliers" role="listbox" aria-label="Matching suppliers" hidden></div></div>'+field('Product description','description','maxlength="60"')}
     ${field(out?'Dispatch shipping mark':'Shipping mark','mark','maxlength="48"')}
     ${field('Number of cartons','cartons',whole)}
-    <label>Pieces per box<input name="perBox" readonly placeholder="—"></label>
+    <label>Pieces per box<input name="perBox" ${out?'readonly':whole} placeholder="—"></label>
     ${field(out?'Quantity dispatched (pieces)':'Number of pieces','qty',whole)}
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
@@ -346,7 +368,12 @@ async function showNansha(message=''){
         (out&&allocated!=null?' · '+count+' selected → '+fmt(allocated)+' m³ dispatched · '+fmt(+(total-allocated).toFixed(6))+' m³ left':'');
     }
     let options=[],chosen=[];
+    const calculateReceipt=out?null:receiptPieces(fields);
     function updatePieces(recalculate=true){
+      if(!out){
+        $('whPieces').textContent=calculateReceipt(recalculate);
+        return;
+      }
       const l=selected(),count=Number(fields.cartons.value);
       const boxes=out?(l?.boxes??(options.length||null)):count;
       const pieces=out?l?.left:Number(fields.qty.value);
@@ -367,8 +394,9 @@ async function showNansha(message=''){
         'Assumes equal quantities in each carton.';
     }
     fields.cartons.oninput=()=>{updatePieces();updateVolume();};
-    fields.qty.oninput=()=>updatePieces(false);
+    fields.qty.oninput=()=>updatePieces('qty');
     if(!out){
+      fields.perBox.oninput=()=>updatePieces('perBox');
       fields.volume.oninput=updateVolume;
       function syncCartons(){
         const range=shippingRange(fields.mark.value);

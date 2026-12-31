@@ -105,3 +105,21 @@ test('Receipt marks count both endpoints without expanding large ranges',()=>{
   for(const mark of ['WX19-07','WX19-10 - WX19-07','WX19-07 - WX20-10','WX19-07 - '])
     assert.equal(shippingRange(mark),null);
 });
+
+test('Receipt quantity follows the last edited field and carton range',()=>{
+  const {receiptPieces,shippingRange}=require('./public/stock');
+  const f={cartons:{value:''},qty:{value:''},perBox:{value:'250'}};
+  const calculate=receiptPieces(f);
+  calculate('perBox');
+  assert.equal(f.qty.value,'');
+  f.cartons.value=shippingRange('WX19-07 – WX19-10').count;
+  assert.equal(calculate(),'4 × 250 = 1000 pieces.');
+  assert.equal(f.qty.value,1000);
+  f.cartons.value=5; calculate(); assert.equal(f.qty.value,1250);
+  f.qty.value=500; calculate('qty'); assert.equal(f.perBox.value,100);
+  f.cartons.value=3; calculate(); assert.equal(f.perBox.value,'');
+  assert.equal(f.qty.value,500);
+  for(const value of ['','-1','1.5','999999999']){
+    f.perBox.value=value; calculate('perBox'); assert.equal(f.qty.value,'');
+  }
+});
