@@ -1,4 +1,4 @@
-const VERSION = 'wenura-private-v92';
+const VERSION = 'wenura-private-v93';
 const CACHE = VERSION + ':' + self.registration.scope;
 const ASSETS = [
   'index.html','style.css?v=92','mobile.css','workflow.js','app.js?v=91','payments.js?v=77','stock.js?v=92','pwa.js','oms.png','onesam.png','x-pert.png',

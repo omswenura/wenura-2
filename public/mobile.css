@@ -144,8 +144,7 @@ select{width:100%;padding:11px;border:1px solid var(--border);border-radius:6px;
 #workspaceApp:has(.overview-dashboard) .record-banner{display:none}
 #workspaceApp:has(#workflowTasks, #setupForm) #paymentBar{display:none}
 
-body:has(.overview-dashboard) main>header>span:first-child{display:none}
-body:has(.overview-dashboard) main>header{justify-content:flex-end}
+body:has(.overview-dashboard) main>header{display:none}
 
 
 
