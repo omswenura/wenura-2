@@ -686,7 +686,7 @@ function setup(templateId,record=null){
   </div>
   <label>Production date<input name="productionDate" type="date" value="${esc(record?.productionDate||'')}"></label>
   <label>PO number<input id="poPreview" value="${esc(record?.po||'')}" readonly aria-describedby="poHelp"><small id="poHelp" aria-live="polite">${record?.po?'Assigned PO number.':''}</small></label>
-  <label>Brand<select name="brand">${Workflow.brands.map(item=>`<option ${(record?.brand||'OMS')===item?'selected':''}>${item}</option>`).join('')}</select></label>
+  <label>Brand<select name="brand"></select></label>
   <label>Supplier<input name="supplier" list="supplierOptions" value="${esc(record?.supplier||'')}" maxlength="120" placeholder="Choose or type a supplier" autocomplete="off"><datalist id="supplierOptions"></datalist></label>
   <label>Unit price<input name="unitPrice" type="number" min="0" step="0.01" value="${esc(record?.unitPrice ?? '')}" placeholder="e.g. 4.50"></label>
   <label>Currency<select name="currency">${['USD','LKR','AED','CNY','Other'].map(item=>`<option ${(record?.currency||'USD')===item?'selected':''}>${item}</option>`).join('')}</select></label>
@@ -731,6 +731,12 @@ function setup(templateId,record=null){
   }).catch(() => {
     if (form.isConnected) form.elements.supplier.placeholder = 'Type supplier name';
   });
+  function updateBrands(category, selected) {
+    const brands = category === 'others' ? [...Workflow.brands, 'OTHERS'] : Workflow.brands;
+    form.elements.brand.replaceChildren(...brands.map(brand => new Option(brand, brand, false, brand === selected)));
+    if (!brands.includes(selected)) form.elements.brand.value = 'OMS';
+  }
+  updateBrands(record?.template || templateId, record?.brand);
   const series = bindSeriesForm(form, templateId, record);
   function updateStickerEstimate() {
     const category = record?.template || form.elements.template.value;
@@ -787,6 +793,7 @@ function setup(templateId,record=null){
     highlightNavigation(category);
     $('setupTitle').textContent = template(category).title;
     $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
+    updateBrands(category, form.elements.brand.value);
     series.update(category);
     updatePackaging();
     bindBudField();

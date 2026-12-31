@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A PO holds shared workflow state and an optional immutable series snapshot.
+    // Items are stored as numbered documents below that snapshot.
+    match /nanshaBalances/{sku} {
+      allow read: if owner();
+      allow create, update: if owner() && validBalance();
+      function validBalance() {
+        let b = request.resource.data;
+        let path = /databases/$(database)/documents/nanshaMoves/$(b.last);
+        let m = getAfter(path).data;
+        let old = exists(/databases/$(database)/documents/nanshaBalances/$(sku)) ? resource.data.qty : 0;
+        return !exists(path) && m.sku == sku && m.before == old
+          && b.keys().hasOnly(['qty','last']) && b.qty is int && b.qty >= 0
+          && b.qty == old + (m.kind == 'IN' ? m.qty : 0 - m.qty);
+      }
+    }
+    match /nanshaMoves/{id} {
+      allow read: if owner();
+      allow create: if owner() && validMove(request.resource.data);
+      function validMove(m) {
+        let path = /databases/$(database)/documents/nanshaBalances/$(m.sku);
+        return m.id == id && m.sku.matches('[A-Z0-9][A-Z0-9._-]{0,79}')
+          && m.qty is int && m.qty > 0 && m.before is int
+          && m.date != null && date(m.date) && short(m.ref,120) && nonBlank(m.ref)
+          && short(m.party,120) && nonBlank(m.party)
+          && (m.kind == 'IN' || (m.kind == 'OUT' && m.party in ['Sri Lanka','UAE']))
+          && getAfter(path).data.last == id && (!exists(path) || get(path).data.last != id);
+      }
+    }
+    function owner() {
+      return request.auth != null && request.auth.uid == 'mlqAsvQkIxghCd9jwHbmTAC0bel1';
+    }
+    function uuid(id) {
+      return id is string && id.matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+    }
+    function orderPath(id) { return /databases/$(database)/documents/sparkOrders/$(id); }
+    function counterPath(key) { return /databases/$(database)/documents/sparkCounters/$(key); }
+    function requestPath(id) { return /databases/$(database)/documents/sparkRequests/$(id); }
+    function catalog(category) {
+      return get(/databases/$(database)/documents/sparkCatalogue/$(category)).data;
+    }
+    function currentKey(prefix) {
+      return prefix + '-' + string((request.time + duration.value(330, 'm')).year());
+    }
+    function padded(sequence) {
+      return (sequence < 10 ? '000' : sequence < 100 ? '00' : sequence < 1000 ? '0' : '') + string(sequence);
+    }
+    function short(value, limit) { return value is string && value.size() <= limit; }
+    function positive(value) { return value == null || (value is int && value > 0); }
+    function date(value) { return value == null || (value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    function validPrice(value) {
+      return value == null || (value is number && value >= 0 && value < 100000000000000);
+    }
+    function nonBlank(value) { return value.matches('(?s).*[^[:space:]].*'); }
+    function seriesItemPath(order, revision, item) {
+      return /databases/$(database)/documents/sparkOrders/$(order)/series/$(revision)/items/$(item);
+    }
+    function validSeriesItemId(id) {
+      return id is string && id.matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(:([0-9]|1[0-9]))?$');
+    }
+    function validSeriesItem(item, order, revision, id) {
+      let parent = getAfter(orderPath(order)).data;
+      return parent.archived_at == null && parent.series_revision == revision && parent.last_request == revision
+        && item.position is int && item.position >= 0 && item.position < parent.series_count
+        && id == string(item.position)
+        && (item.position == 0 || existsAfter(seriesItemPath(order, revision, string(item.position - 1))))
+        && item.keys().hasOnly(['model','sku','colour','quantity','unit_price','packaging','notes','position','item_id'])
+        && (!('item_id' in item) || validSeriesItemId(item.item_id))
+        && short(item.model, 120) && nonBlank(item.model)
+        && short(item.sku, 80) && short(item.colour, 80)
+        && positive(item.quantity) && validPrice(item.unit_price)
+        && short(item.packaging, 160) && short(item.notes, 500);
+    }
+    function validSeries(d) {
+      let count = d.get('series_count', 0);
+      let revision = d.get('series_revision', null);
+      return count is int && ((count == 0 && revision == null) ||
+        (!(d.category in ['battery','temperedglass']) && nonBlank(d.name)
+          && count >= 2 && count <= 20 && uuid(revision)));
+    }
+    function completeSeries(d) {
+      let count = d.get('series_count', 0);
+      let version = d.get('series_revision', null);
+      return count == 0 || (version == d.last_request
+        && existsAfter(seriesItemPath(d.id, version, string(count - 1))));
+    }
+    function orderFields() {
+      return ['name','supplier','brand','currency','unit_price','moq','quantity','manufacturing_country',
+        'destination','deadline','previously_produced','production_date','blocker','packaging_details',
+        'payment_plan','specifications','packaging','series_count','series_revision'];
+    }
+    function validFields(d, flow) {
+      return short(d.get('payment_plan', ''), 100000) && short(d.name, 120) && short(d.supplier, 120) && short(d.manufacturing_country, 80)
+        && short(d.blocker, 1000) && short(d.packaging_details, 160)
+        && (d.brand in ['OMS','EXPERT','ONESAM','HOTTU'] || (d.category == 'others' && d.brand == 'OTHERS'))
+        && d.currency in ['USD','LKR','AED','CNY','Other']
+        && d.destination in ['Sri Lanka','UAE','Other'] && positive(d.moq) && positive(d.quantity)
+        && validPrice(d.unit_price) && validSeries(d)
+        && d.previously_produced is bool && date(d.deadline) && date(d.production_date)
+        && d.specifications is map && d.specifications.keys().hasOnly(flow.specifications)
+        && d.packaging is map && d.packaging.keys().hasOnly(flow.packaging)
+        && (d.specifications.get('spec_product_type', '') != 'TWS' ||
+          d.specifications.get('spec_tws_bud_configuration', '') in ['WITH BUDS','WITHOUT BUDS']);
+    }
+    function pairedReceipt(d) {
+      let receipt = getAfter(requestPath(d.last_request)).data;
+      return uuid(d.last_request) && !exists(requestPath(d.last_request))
+        && receipt.result == {'po_id': d.id, 'revision': d.revision, 'po_number': d.po_number};
+    }
+    function newOrder(d, id) {
+      let flow = catalog(d.category);
+      let counter = getAfter(counterPath(d.counter_key)).data;
+      return uuid(id) && d.id == id && d.last_request == id && d.workflow_id == flow.id
+        && d.keys().hasOnly(orderFields().concat(['id','category','workflow_id','po_number','counter_key','sequence',
+          'revision','steps','completed_at','archived_at','created_at','updated_at','last_request']))
+        && validFields(d, flow) && completeSeries(d) && d.created_at is string && d.updated_at == d.created_at
+        && d.steps == {} && d.completed_at == null && d.archived_at == null && d.revision == 1
+        && d.counter_key == currentKey(flow.prefix) && counter.po_id == id && d.sequence == counter.sequence
+        && d.po_number == d.counter_key + '-' + padded(d.sequence)
+        && pairedReceipt(d) && getAfter(requestPath(d.last_request)).data.action == 'create';
+    }
+    function validUpdate(d, old) {
+      let receipt = getAfter(requestPath(d.last_request)).data;
+      let changed = d.diff(old).affectedKeys();
+      let general = ['updated_at','revision','last_request'];
+      return old.archived_at == null && d.revision == old.revision + 1 && d.updated_at is string && pairedReceipt(d)
+        && ((receipt.action == 'edit' && changed.hasOnly(general.concat(orderFields()))
+            && validFields(d, catalog(old.category))
+            && (!changed.hasAny(['series_count','series_revision']) || completeSeries(d)))
+          || (receipt.action == 'set_step' && changed.hasOnly(general.concat(['steps']))
+            && receipt.step_id in catalog(old.category).steps && receipt.marked is bool
+            && old.steps.get(receipt.step_id, false) == receipt.expected_marked
+            && d.steps.diff(old.steps).affectedKeys().hasOnly([receipt.step_id])
+            && d.steps[receipt.step_id] == receipt.marked)
+          || (receipt.action == 'complete' && changed.hasOnly(general.concat(['completed_at']))
+            && receipt.confirmed == true && (old.completed_at == null ? d.completed_at is string : d.completed_at == old.completed_at))
+          || (receipt.action == 'reopen' && changed.hasOnly(general.concat(['completed_at'])) && d.completed_at == null)
+          || (receipt.action == 'archive' && changed.hasOnly(general.concat(['archived_at'])) && d.archived_at is string));
+    }
+    function validCounter(d, key, previous) {
+      let po = getAfter(orderPath(d.po_id)).data;
+      return d.keys().hasOnly(['sequence','po_id']) && uuid(d.po_id)
+        && d.sequence is int && d.sequence == previous + 1 && !exists(orderPath(d.po_id))
+        && po.counter_key == key && po.sequence == d.sequence;
+    }
+    function existingSeriesTarget(target, orderId) {
+      let item = get(seriesItemPath(orderId, target.revision, string(target.position))).data;
+      return item.get('item_id', target.revision + ':' + string(target.position)) == target.ref && item.model == target.model;
+    }
+    function validAttachmentTarget(target, orderId) {
+      // A queued file may refer to a previous snapshot of the same order.
+      return target == null || (target is map && target.keys().hasOnly(['ref','revision','position','model'])
+        && validSeriesItemId(target.ref) && uuid(target.revision)
+        && target.position is int && target.position >= 0 && target.position < 20
+        && short(target.model, 120) && existingSeriesTarget(target, orderId));
+    }
+    function validAttachment(d, id, orderId) {
+      let po = get(orderPath(orderId)).data;
+      return po.archived_at == null && uuid(id) && d.id == id
+        && d.keys().hasOnly(['id','category','original_name','byte_size','object_key','status','series_item'])
+        && validAttachmentTarget(d.get('series_item', null), orderId)
+        && d.category in catalog(po.category).document_types
+        && short(d.original_name, 255) && d.original_name.size() > 0
+        && d.byte_size is int && d.byte_size >= 0 && d.byte_size <= 10485760
+        && d.object_key is string && d.object_key.matches('^[A-Za-z0-9_-]{1,200}$');
+    }
+    match /sparkCatalogue/{category} { allow read: if owner(); }
+    match /sparkOrders/{id} {
+      allow read: if owner();
+      allow create: if owner() && newOrder(request.resource.data, id);
+      allow update: if owner() && validUpdate(request.resource.data, resource.data);
+      match /series/{revision}/items/{itemId} {
+        allow read: if owner() && get(orderPath(id)).data.archived_at == null;
+        allow create: if owner() && validSeriesItem(request.resource.data, id, revision, itemId);
+      }
+      match /attachments/{fileId} {
+        allow read: if owner() && get(orderPath(id)).data.archived_at == null;
+        allow create: if owner() && validAttachment(request.resource.data, fileId, id)
+          && request.resource.data.status == 'pending';
+        allow update: if owner() && validAttachment(request.resource.data, fileId, id)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && ((resource.data.status == 'pending' && request.resource.data.status in ['ready','removed'])
+            || (resource.data.status == 'ready' && request.resource.data.status == 'removed'));
+      }
+    }
+    match /sparkCounters/{key} {
+      allow get: if owner();
+      allow create: if owner() && validCounter(request.resource.data, key, 0);
+      allow update: if owner() && validCounter(request.resource.data, key, resource.data.sequence);
+    }
+    match /sparkRequests/{id} {
+      allow get: if owner();
+      allow create: if owner() && uuid(id)
+        && short(request.resource.data.signature, 50000)
+        && getAfter(orderPath(request.resource.data.result.po_id)).data.last_request == id;
+    }
+  }
+}
