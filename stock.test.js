@@ -148,3 +148,25 @@ test('Nansha preserves actual PCS and CBM across mixed carton dispatches',()=>{
   assert.throws(()=>warehouseLots([{...incoming,qty:901}]));
   assert.throws(()=>warehouseLots([incoming,{...sent,qty:450}]));
 });
+
+test('Mixed cartons report PCS independently while volume is incomplete',()=>{
+  const {cartonMetric,cartonMicros}=require('./public/stock');
+  const items=[500,500,400,500].map((qty,i)=>({name:'WX19-'+String(i+7).padStart(2,'0'),qty,micros:i===2?cartonMicros('0.05'):0}));
+  const p=cartonMetric(items,'qty');
+  assert.equal(p.total,1900);assert.equal(p.standard,500);
+  assert.deepEqual(p.exceptions.map(x=>x.name),['WX19-09']);
+  const partial=cartonMetric(items,'micros');
+  assert.equal(partial.total,null);assert.equal(partial.standard,null);
+  for(const x of items)if(!x.micros)x.micros=cartonMicros('0.060001');
+  const v=cartonMetric(items,'micros');
+  assert.equal(v.total,230003);assert.equal(v.standard,60001);
+  assert.deepEqual(v.exceptions.map(x=>x.name),['WX19-09']);
+  items[0].qty=400;
+  assert.equal(cartonMetric(items,'qty').standard,null);
+  const chosen=cartonMetric(items,'qty',500);
+  assert.equal(chosen.total,1800);assert.deepEqual(chosen.exceptions.map(x=>x.name),['WX19-07','WX19-09']);
+  assert.equal(cartonMicros('0.0000009'),0);
+  items[0].qty=0;
+  assert.equal(cartonMetric(items,'qty').total,null);
+  assert.equal(cartonMetric(items,'micros').total,230003);
+});
