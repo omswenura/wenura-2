@@ -176,8 +176,6 @@ body:has(.overview-dashboard) main>header{display:none}
 
 
 
-.overview-oms{width:min(198px,75%);height:auto}
-.overview-showcase{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0}
 .overview-brands{background:white;display:flex;align-items:center;justify-content:space-evenly;color:#19191c;min-height:74px;border-bottom:3px solid #eb002b}
 .overview-brands img:first-child{width:min(19%,76px)}
 .overview-brands img:nth-child(2){width:min(30%,124px)}
@@ -204,16 +202,42 @@ body:has(.overview-dashboard) main>header{display:none}
   .sidebar .nav-button[data-view="dashboard"]{margin:0 4px 0 0;min-width:44px;min-height:44px;justify-content:center}
 }
 .overview-dashboard{display:grid;gap:24px;padding-top:12px}
-.overview-hero{display:grid;grid-template-columns:1.15fr 1fr;overflow:hidden;border-radius:18px;background:#100f0d;color:white;min-height:290px}
-.overview-hero-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:clamp(22px,4vw,48px);gap:16px}
-.overview-hero h1{margin:0;font-size:clamp(26px,2.8vw,44px);font-weight:650;line-height:1.02;letter-spacing:-.065em;max-width:100%}
-.overview-hero .overview-create{background:#da0029;color:white;padding-inline:16px;min-height:44px}
-.overview-hero .overview-create:hover{background:#b80022}
-.overview-hero-photo{display:block;width:100%;height:100%;min-height:0;object-fit:contain;background:#151416}
-.overview-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:100%;margin:4px 0 0;padding-top:16px;border-top:1px solid #454344}
-.overview-totals div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px}
-.overview-totals dt{color:#dad9db;font-size:11px;line-height:1.25}
-.overview-totals dd{margin:0;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+
+.overview-hero{
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));overflow:hidden;border-radius:24px;
+  background:radial-gradient(ellipse at 0 100%,#710520,transparent 55%),#101014;
+  color:white;box-shadow:0 12px 26px #2108191a;isolation:isolate
+}
+.overview-hero-copy{
+  grid-area:1/1/2/7;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  padding:26px 0 26px clamp(24px,3vw,48px);gap:20px;position:relative
+}
+.overview-hero-copy:before{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:.35;
+  background:repeating-linear-gradient(118deg,transparent 0 15px,#ffffff18 16px,transparent 17px 24px);
+  mask-image:linear-gradient(125deg,transparent 34%,black 62%,transparent 86%)
+}
+.overview-oms{width:clamp(130px,12vw,190px);height:auto;mix-blend-mode:lighten}
+.overview-hero h1{margin:0;font-size:clamp(26px,2.95vw,50px);font-weight:700;line-height:1.1;letter-spacing:-.055em}
+.overview-hero .overview-create{display:inline-flex;align-items:center;gap:10px;padding:7px 19px 7px 10px;
+  border:1px solid #ff5975;border-radius:14px;min-height:48px;font-size:14px;color:white;
+  background:linear-gradient(115deg,#fb073a,#c50029);box-shadow:0 7px 24px #de002844}
+.overview-create span{display:grid;place-items:center;background:#ffffff26;border-radius:9px;width:30px;height:30px;font-size:20px}
+.overview-hero .overview-create:hover{filter:brightness(1.15)}
+.overview-showcase{grid-area:1/6/2/-1;display:flex;justify-content:flex-end;align-items:center;min-width:0;
+  z-index:-1;background:#141319;mask-image:linear-gradient(90deg,transparent,#000 17%)}
+.overview-hero-photo{display:block;width:92%;height:auto;object-fit:contain;mask-image:linear-gradient(90deg,transparent,#000 6%)}
+.overview-totals{grid-area:2/1/3/9;display:grid;grid-template-columns:1fr 1.35fr 1.15fr;gap:0;margin:0;
+  padding:18px 7% 18px 5%;background:#1a1a20;border-top:1px solid #ffffff21}
+.overview-totals div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px;min-width:0;color:#ff6988}
+.overview-totals div+div{border-left:1px solid #ffffff24;padding-left:clamp(12px,1.65vw,28px);color:#ffbf68}
+.overview-totals div:last-child{color:#5ee3d2}
+.overview-totals dt{color:#e1dfe6;font-size:12px;line-height:1.3}
+.overview-totals dd{display:flex;align-items:center;gap:10px;margin:0;font-size:26px;font-weight:720;line-height:1.2;font-variant-numeric:tabular-nums;color:white}
+.overview-totals svg{width:32px;height:32px;padding:6px;border-radius:10px;color:#ff6988;background:#ff69881c}
+.overview-totals div:nth-child(2) svg{color:#ffbf68;background:#ffbf681c}
+.overview-totals div:last-child svg{color:#5ee3d2;background:#5ee3d21c}
+.overview-brands{grid-area:2/8/3/-1;margin-left:8%;padding-left:6%;clip-path:polygon(10% 0,100% 0,100% 100%,0 100%);background:linear-gradient(112deg,#ee0034 10%,white 10.25%)}
 .overview-tools{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0, 1.25fr);gap:16px;align-items:start}
 .overview-tools>.panel{margin:0;padding:20px;border-color:#e4e2e5;border-radius:14px;box-shadow:0 3px 12px #15141606}
 .overview-tools h2,.overview-workflows h2,.overview-reference-card h2{margin:0;font-size:18px;letter-spacing:-.025em}
@@ -236,10 +260,18 @@ body:has(.overview-dashboard) main>header{display:none}
 @media(max-width:1100px){.overview-workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
   .overview-dashboard{gap:18px}
-  .overview-hero{grid-template-columns:minmax(0,1fr);min-height:0}
-  .overview-hero-copy{padding:24px;gap:14px}
-  .overview-hero h1{max-width:none}
-  .overview-oms{width:146px}.overview-showcase{grid-template-rows:auto auto}.overview-brands{min-height:60px}.overview-hero-photo{height:auto}
+  .overview-hero{grid-template-columns:1fr;border-radius:18px}
+  .overview-hero>*{grid-area:auto}
+  .overview-hero-copy{padding:20px 10px 0;gap:12px;align-items:center;text-align:center}
+  .overview-oms{width:116px}
+  .overview-showcase{mask-image:linear-gradient(transparent,black 13%);justify-content:center}
+  .overview-hero-photo{width:100%;mask-image:none}
+  .overview-brands{min-height:54px;margin:0;padding:0;clip-path:none;background:white}
+  .overview-totals{padding:14px 10px;grid-template-columns:1fr 1.25fr 1fr}
+  .overview-totals div+div{padding-left:8px}
+  .overview-totals dt{font-size:11px}
+  .overview-totals dd{font-size:21px;gap:5px}
+  .overview-totals svg{width:24px;height:24px;padding:4px;border-radius:7px}
   .overview-tools{grid-template-columns:minmax(0,1fr);gap:12px}
 }
 @media(max-width:390px){

@@ -513,21 +513,22 @@ function dashboard(){
     <div class="overview-hero-copy">
       <img class="overview-oms" src="oms.png" width="812" height="375" alt="OMS — Connect with confidence">
       <h1 id="overview-title">Purchasing overview</h1>
-      <button type="button" class="primary overview-create" data-action="setup">＋ New purchase order</button>
-      <dl class="overview-totals">
-        <div><dt>Active orders</dt><dd>${state.records.length.toLocaleString()}</dd></div>
-        <div><dt>Orders with pending tasks</dt><dd>${incomplete.length.toLocaleString()}</dd></div>
-        <div><dt>Tasks remaining</dt><dd>${remaining.toLocaleString()}</dd></div>
-      </dl>
+      <button type="button" class="primary overview-create" data-action="setup"><span aria-hidden="true">＋</span> New purchase order</button>
+
     </div>
     <div class="overview-showcase">
       <img class="overview-hero-photo" src="oms-collection.jpg" width="1536" height="1024" alt="OMS OM321B neckband, Black Vision case, X45 PRO charger, CB201 cable, T34 earbuds and X-PERT AC10 earbuds">
+    </div>
+      <dl class="overview-totals">
+        <div><dt>Active orders</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5z M9 2v4h6V2z M9 11h6M9 15h4"/></svg>${state.records.length.toLocaleString()}</dd></div>
+        <div><dt>Orders with pending tasks</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l4 2"/></svg>${incomplete.length.toLocaleString()}</dd></div>
+        <div><dt>Tasks remaining</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9"/></svg>${remaining.toLocaleString()}</dd></div>
+      </dl>
       <div class="overview-brands" role="group" aria-label="Other brands">
         <img src="x-pert.png" alt="X-PERT">
         <img src="onesam.png" alt="ONESAM">
         <strong>HOTTU</strong>
       </div>
-    </div>
   </section>
   <div class="overview-tools">
   <section class="panel overview-pending"><h2 id="remainingOrdersTitle">Remaining workflow tasks</h2>
