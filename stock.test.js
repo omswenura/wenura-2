@@ -86,3 +86,9 @@ test('piece allocation uses whole cartons and never invents uneven quantities',(
   assert.equal(cartonPieces(500,0),null);
   assert.equal(cartonPieces(500,5,1.5),null);
 });
+
+test('Stock IN suggests catalogue and order suppliers even before the first receipt', () => {
+  const {warehouseSupplierNames} = require('./public/stock');
+  assert.deepEqual(warehouseSupplierNames(['AC 10',' AC 2 '], ['ac  2','Beta',null], []), ['AC 2','AC 10','Beta']);
+  assert.deepEqual(warehouseSupplierNames([], ['  ',undefined], ['Nova','NOVA','x'.repeat(121)]), ['Nova']);
+});

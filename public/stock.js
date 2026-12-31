@@ -125,7 +125,20 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+
+function warehouseSupplierNames(...sources) {
+  const names = new Map();
+  for (const source of sources) {
+    for (const raw of source) {
+      if (typeof raw !== 'string') continue;
+      const name = raw.trim();
+      const key = name.toLowerCase().replace(/\s+/g, ' ');
+      if (name && name.length <= 120 && !names.has(key)) names.set(key, name);
+    }
+  }
+  return [...names.values()].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+}
 
 async function showNansha(message=''){
   highlightNavigation('stock');
@@ -233,7 +246,7 @@ async function showNansha(message=''){
     <div class="fields">
     ${field('Date in China','date','type="date" max="'+today+'" value="'+today+'"')}
     ${out?choice('Destination','party',['Sri Lanka','UAE'])+choice('Shipping method','method',['Air freight','Sea freight']):
-      field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+field('Supplier','party','maxlength="120" list="whSuppliers"')+field('Product description','description','maxlength="60"')}
+      field('Product code / SKU','sku','maxlength="80" list="whCodes" placeholder="Model-colour"')+field('Supplier','party','maxlength="120" list="whSuppliers" autocomplete="off" placeholder="Choose or type a supplier"')+field('Product description','description','maxlength="60"')}
     ${field(out?'Dispatch shipping mark':'Shipping mark','mark','maxlength="48"')}
     ${field('Number of cartons','cartons',whole)}
     <label>Pieces per box<input name="perBox" readonly placeholder="—"></label>
@@ -241,9 +254,22 @@ async function showNansha(message=''){
     ${field('Total CBM (m³)','volume','type="number" min="0.000001" step="0.000001" placeholder="0.000000"')}
     ${choice('Packing status','packing',['Packed','Unpacked'])}
     </div><div id="whPieces" aria-live="polite" style="margin-top:12px"></div><div class="hint" id="whRate" aria-live="polite"></div><datalist id="whCodes">${[...totals.keys()].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
-    <datalist id="whSuppliers">${[...new Set(lots.map(l=>l.supplier))].map(s=>'<option value="'+esc(s)+'"></option>').join('')}</datalist>
+    ${out?'':'<datalist id="whSuppliers"></datalist>'}
     <div role="alert"></div><button class="save">Review ${out?'dispatch':'receipt'}</button></form>`;
     const form=body.querySelector('form'),fields=form.elements,error=form.querySelector('[role=alert]');
+    if (!out) {
+      const suggestions = form.querySelector('#whSuppliers');
+      const saved = state.records.map(record => record.supplier);
+      const received = lots.map(lot => lot.supplier);
+      const populate = choices => {
+        const names = warehouseSupplierNames(choices, saved, received);
+        suggestions.replaceChildren(...names.map(name => new Option(name, name)));
+      };
+      populate([]);
+      void Workspace.supplierChoices().then(choices => {
+        if (form.isConnected) populate(choices);
+      }, () => { /* Keep saved and received suppliers if the catalogue is unavailable. */ });
+    }
     const selected=()=>out&&fields.lot.value!==''?active[Number(fields.lot.value)]:null;
     const rate=$('whRate');
     function updateVolume(){
