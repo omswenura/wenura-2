@@ -152,13 +152,17 @@ test('one confirmed invoice and one pending PO appear together without adding a 
     localStorage:{getItem:()=>null},esc:v=>v??'',setInterval:()=>{}
   });
   const supplier='Test supplier';
-  const invoice={...i,id:'one',supplier,product:'A',number:'1'};
+  const invoice={...i,id:'one',supplier,product:'A',number:'1',receipts:[{date:'2026-12-30',ref:'Long product series + Another model / 2026-12-30 / PO1 / 01',amount:1500}]};
   window.Payments.refresh([{...r,po:'PO1',supplier,payment_plan:JSON.stringify([invoice])},{...r,po:'PO4',supplier,name:'B'}]);
   await bar.onclick({target:{closest:()=>({dataset:{pay:'open'}})}});
   assert.match(desk.innerHTML,/id="planSearch"/);
   assert.match(desk.innerHTML,/id="planFilter"/);
   assert.equal(desk.innerHTML.match(/class="planFigures"/g).length,1);
-  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*<b>A<\/b><small>PO1<\/small>[^]*PO4 · B[^]*Amount unconfirmed/);
+  assert.match(desk.innerHTML,/class="billLedger"/);
+  assert.match(desk.innerHTML,/01 Jan 2026/);
+  assert.match(desk.innerHTML,/30 Dec 2026[^]*Another model[^]*poBadge[^]*PO1<\/span> \/ 01/);
+  assert.match(desk.innerHTML,/<strong><span>USD<\/span> 15.00<\/strong>/);
+  assert.match(desk.innerHTML,/Test supplier<\/h3>[^]*<b>A<\/b><small>[^]*?poBadge[^]*?PO1<\/span><\/small>[^]*PO4 · B[^]*Amount unconfirmed/);
   assert.doesNotMatch(desk.innerHTML,/data-pay="combine:|POs without invoices ·/);
 });
 

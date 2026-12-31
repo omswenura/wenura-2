@@ -279,14 +279,14 @@
     for(const {r,i} of group) for(const p of i.receipts) {
       if(!p.groupId) continue;
       if(!payments.has(p.groupId)) payments.set(p.groupId,{p,currency:i.currency,items:[]});
-      payments.get(p.groupId).items.push({po:r.po,product:i.product,amount:p.amount});
+      payments.get(p.groupId).items.push({r,i,product:i.product,amount:p.amount});
     }
     if(!payments.size) return '';
     return `<details><summary>Combined payment history (${payments.size})</summary>
       ${[...payments.values()].sort((a,b)=>b.p.date.localeCompare(a.p.date)).map(({p,currency,items})=>`
         <article><strong>${esc(p.date)} · ${esc(currency)} ${money(p.groupTotal)}</strong>
         <p>${esc(p.ref)}</p>
-        ${items.map(x=>esc(x.po+' · '+x.product)+' · '+money(x.amount)).join('<br>')}
+        ${items.map(x=>ledgerRow(p.date,poBadges(x.r,x.i)+' '+esc(x.product),currency,x.amount)).join('')}
         ${items.length===p.groupSize?'':'<p>Some invoices are outside this view.</p>'}</article>`).join('')}</details>`;
   }
   function mergeEditor(anchor) {
@@ -353,7 +353,7 @@
       <p>Amounts start at the full outstanding balance. Reduce any amount for a partial payment.</p>
       ${choices.map(({r,i,balance,due},j)=>`<article class="combineLine">
         <label class="packingLink"><input type="checkbox" name="pick" value="${j}">
-        <span><strong>${esc(labelFor(r,i))} · ${esc(i.product)}</strong><br>
+        <span><strong>${poBadges(r,i)} ${esc(i.product)}</strong><br>
         <small>Finished ${esc(i.finished||'unconfirmed')}</small><br>
         Outstanding ${money(balance)} · Due now ${money(due)}</span></label>
         <fieldset disabled hidden><div class="payGrid">${amount('sum'+j,'Apply to this invoice',balance,'required max="'+(balance/100).toFixed(2)+'"')}
@@ -428,25 +428,49 @@
   }
   const planStatus=x=>!x.balance?'Settled':x.overdue?'Overdue':x.due?'Due now':x.alert?'Review':'Scheduled';
   const planRank=x=>!x.balance?4:x.overdue?0:x.due?1:x.alert?2:3;
+  function poBadge(value) {
+    return `<span class="poBadge"><span>PO</span>${esc(value)}</span>`;
+  }
+  function poBadges(r,i) {
+    return (i.members?.map(m=>m.po)||[r.po||i.number]).map(poBadge).join(' ');
+  }
+  function ledgerDate(value) {
+    if(!value||value==='0000') return value==='0000'?'On packing':'On completion';
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||isNaN(Date.parse(value))) return esc(value);
+    return `<time datetime="${value}">${new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value))}</time>`;
+  }
+  function ledgerRow(date,description,currency,amount) {
+    return `<div class="ledgerRow"><span>${ledgerDate(date)}</span><div>${description}</div><strong><span>${esc(currency)}</span> ${money(amount)}</strong></div>`;
+  }
+  function ledger(x) {
+    const {i,r}=x;
+    const ids=new Set([r.po,...(i.members||[]).map(m=>m.po)].filter(Boolean));
+    const reference=ref=>String(ref||'—').split(' / ').map(v=>ids.has(v)?poBadge(v):esc(v)).join(' / ');
+    return `<div class="billLedger">
+      ${i.number && i.number!==r.po?`<small>Original invoice reference <code>${esc(i.number)}</code></small>`:''}
+      ${x.pending.length?`<div class="ledgerTitle">Remaining payments</div>${x.pending.map(p=>ledgerRow(p.date,esc(p.kind),i.currency,p.left)).join('')}`:''}
+      <div class="ledgerTitle">Original schedule</div>
+      ${i.parts.map(p=>ledgerRow(p.date,esc(p.kind),i.currency,p.amount)).join('')}
+      ${i.total>i.parts.reduce((sum,p)=>sum+p.amount,0)?ledgerRow(i.credit||i.finished||(x.finish?'0000':''),'Final balance',i.currency,i.total-i.parts.reduce((sum,p)=>sum+p.amount,0)):''}
+      <div class="ledgerTitle">Payment history · ${i.receipts.length}</div>
+      ${i.receipts.length?`<div class="ledgerRow ledgerHead"><span>Date</span><span>Payment reference</span><span>Amount paid</span></div>`:'No payments recorded'}
+      ${i.receipts.map(p=>ledgerRow(p.date,reference(p.ref)+(p.groupId?`<small>Invoice share of ${esc(i.currency)} ${money(p.groupTotal)} across ${p.groupSize} invoices</small>`:''),i.currency,p.amount)).join('')}
+    </div>`;
+  }
   function invoiceLine(x) {
     const {i,r}=x,idx=rows.indexOf(x);
     const status=planStatus(x);
     const search=[r.po,i.number,i.product,...(i.members||[]).flatMap(m=>[m.po,m.product])].join(' ');
     return `<details class="planBill" id="payInvoice${idx}" data-find="${esc(search)}" data-state="${x.due?'due':x.balance?'open':'paid'}">
-      <summary><span><b>${esc(i.product)}${i.members?' · '+i.members.length+' POs':''}</b><small>${esc(labelFor(r,i))}</small></span>
+      <summary><span><b>${esc(i.product)}${i.members?' · '+i.members.length+' POs':''}</b><small>${poBadges(r,i)}</small></span>
         <span class="planTag tone${planRank(x)}">${status}</span>
         <span class="billAmount">${esc(i.currency)} ${money(x.due||x.balance||x.paid)}<small>${x.due?'Due now':x.balance?'Outstanding':'Paid'}</small></span></summary>
       <div class="billBody">
-        ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${esc(m.po)} · ${esc(m.product)}</p>`).join('')}`:''}
+        ${i.members?`<b>One shared invoice</b>${i.members.map(m=>`<p>${poBadge(m.po)} ${esc(m.product)}</p>`).join('')}`:''}
         <div class="planNumbers"><div>Invoiced<b>${money(i.total)}</b></div><div>Paid<b>${money(x.paid)}</b></div><div>Outstanding<b>${money(x.balance)}</b></div></div>
         ${x.overdue?`<p>Overdue · ${esc(i.currency)} ${money(x.overdue)}</p>`:''}
         <div class="billActions">${x.balance?button('post:'+idx,'Record payment'):''}${button('edit:'+idx,'Edit invoice')}${!merged(r)&&invoices(r).length===1&&records.some(p=>canJoin(x,p))?button('merge:'+idx,'Merge invoice'):''}</div>
-        <details><summary>Payment schedule & history</summary>
-          ${x.pending.map(p=>`<p>${esc(p.kind)} · ${money(p.left)} remaining · ${esc(p.date==='0000'?'Due on packing':p.date||'On completion')}</p>`).join('')}
-          ${i.parts.map(p=>esc(p.date+' · '+p.kind)+' '+money(p.amount)).join('<br>')}
-          <p>Final balance · ${esc(i.credit||'On completion')}${previousNumber(r,i)}</p>
-          ${i.receipts.map(p=>esc(p.date+' · '+p.ref)+' · '+money(p.amount)+(p.groupId?' applied here · '+money(p.groupTotal)+' across '+p.groupSize+' invoices':'')).join('<br>')||'No payments recorded'}
-        </details>
+        <details><summary>Payment schedule & history</summary>${ledger(x)}</details>
         <details><summary>Production timeline</summary><p>Expected ${esc(i.expected||'—')} · Finished ${esc(x.finish||'Unconfirmed')}</p>${timeline(r)}</details>
       </div></details>`;
   }
