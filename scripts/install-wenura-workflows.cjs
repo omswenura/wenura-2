@@ -932,6 +932,71 @@ const catalogue = {
       "sls",
       "other"
     ]
+  },
+  "others": {
+    "id": "others@v1",
+    "prefix": "OTH",
+    "steps": [
+      "others-1",
+      "others-2",
+      "others-3",
+      "others-4",
+      "others-5",
+      "others-6",
+      "others-7",
+      "others-8",
+      "others-9",
+      "others-10",
+      "others-11",
+      "others-12",
+      "others-13",
+      "others-14",
+      "others-15",
+      "others-16",
+      "others-17",
+      "others-18",
+      "others-19",
+      "others-20",
+      "others-21",
+      "others-22",
+      "others-23",
+      "others-24",
+      "others-25",
+      "others-26",
+      "others-27",
+      "others-28",
+      "others-29",
+      "others-30",
+      "others-31",
+      "others-32"
+    ],
+    "specifications": [
+      "spec_kind",
+      "spec_material",
+      "spec_dimensions",
+      "spec_colours",
+      "spec_features",
+      "spec_accessories",
+      "spec_certifications",
+      "spec_requirements"
+    ],
+    "packaging": [],
+    "document_types": [
+      "invoice",
+      "packing-list",
+      "photos",
+      "ce",
+      "ukca",
+      "rohs",
+      "fcc",
+      "mfi",
+      "trcsl",
+      "sls",
+      "other",
+      "cargo-slip",
+      "test-report",
+      "quotation"
+    ]
   }
 };
 
@@ -945,13 +1010,14 @@ function firestoreValue(value) {
 }
 
 async function install() {
-  const writes = Object.entries(catalogue).map(([category, definition]) => ({
+  const onlyOthers = process.argv.includes('--others-only');
+  const writes = Object.entries(onlyOthers ? {others: catalogue.others} : catalogue).map(([category, definition]) => ({
     update: {
       name: documentBase + '/sparkCatalogue/' + category,
       fields: Object.fromEntries(Object.entries(definition).map(([key, value]) => [key, firestoreValue(value)]))
     }
   }));
-  if (writes.length !== 9) throw new Error('Expected exactly nine workflow definitions.');
+  if (writes.length !== (onlyOthers ? 1 : 10)) throw new Error('Expected the requested workflow definitions.');
   if (process.argv.includes('--dry-run')) {
     console.log(JSON.stringify({ writes }));
     return;
@@ -968,8 +1034,8 @@ async function install() {
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error?.message || 'Firestore request failed (' + response.status + ').');
-  if (result.writeResults?.length !== writes.length) throw new Error('Could not confirm that all nine workflows were installed.');
-  console.log('Installed 9 Wenura workflows.');
+  if (result.writeResults?.length !== writes.length) throw new Error('Could not confirm that the requested workflows were installed.');
+  console.log(onlyOthers ? 'Installed OTHERS workflow.' : 'Installed 10 Wenura workflows.');
 }
 
 install().catch(error => {

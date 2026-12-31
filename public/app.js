@@ -108,7 +108,7 @@ function bindSeriesForm(form, category, record) {
         toggle(input, cable);
       }
     }
-    for (const input of list.querySelectorAll('[data-item-field="sku"],[data-item-field="packaging"]')) toggle(input, !cable);
+    for (const input of list.querySelectorAll('[data-item-field="sku"],[data-item-field="packaging"]')) toggle(input, !cable && !(selectedCategory === 'others' && input.dataset.itemField === 'packaging'));
   }
   function updateRows() {
     syncCableFields();
@@ -189,12 +189,12 @@ function seriesSummary(record) {
   return `<section class="panel series-summary" id="seriesSummary"><h2>Series items</h2>
     <p>${items.length} items share this PO and workflow.${withQuantity.length ?
       ` ${withQuantity.length === items.length ? 'Total item quantity' : 'Quantity recorded so far'}: ${subtotal.toLocaleString()}.` : ''}</p>
-    <div class="series-table"><table><thead><tr><th>Model</th>${cable ? '<th>Wattage / amperage / voltage</th><th>Connector combination</th>' : '<th>SKU</th>'}<th>Colour</th><th>Quantity</th><th>Base unit price</th><th>${costLabel}</th><th>Full cost per unit</th><th>Notes</th></tr></thead>
+    <div class="series-table"><table><thead><tr><th>Model</th>${cable ? '<th>Wattage / amperage / voltage</th><th>Connector combination</th>' : '<th>SKU</th>'}<th>Colour</th><th>Quantity</th><th>Base unit price</th>${record.template === 'others' ? '' : '<th>' + costLabel + '</th>'}<th>Full cost per unit</th><th>Notes</th></tr></thead>
     <tbody>${items.map(item => {
       const base = modelUnitCost(record, item);
       return `<tr><th scope="row">${esc(item.model)}</th>${cable ? cableKeys.map(key => `<td>${esc(cableValue(record, key, item.item_id) || '—')}</td>`).join('') : `<td>${esc(item.sku || '—')}</td>`}<td>${esc(item.colour || '—')}</td>
       <td>${esc(item.quantity ?? '—')}</td><td>${base === null ? '—' : displayUnitCost(record, base)}</td>
-      <td class="series-unit-cost">${packagingCell}${!cable && item.packaging ? `<small>${esc(item.packaging)}</small>` : ''}</td>
+      ${record.template === 'others' ? '' : `<td class="series-unit-cost">${packagingCell}${!cable && item.packaging ? `<small>${esc(item.packaging)}</small>` : ''}</td>`}
       <td class="series-unit-cost">${base === null ? 'Base price needed' : `<strong>${displayUnitCost(record, base + packaging)}</strong>${pending.length ? '<small>Partial total</small>' : ''}`}</td>
       <td>${esc(item.notes || '—')}</td></tr>`;
     }).join('')}</tbody></table></div></section>`;
@@ -316,6 +316,7 @@ const packagingCostFields = [
 ];
 
 function productCostFields(record) {
+  if (record.template === 'others') return [];
   return record.template === 'tws'
     ? [...packagingCostFields, ['spec_silicone_cover_price', 'Silicone casing']]
     : packagingCostFields;
@@ -439,6 +440,16 @@ function technicalFields(templateId,record){
       textField(record,'spec_cycle_life','Cycle life and capacity retention','e.g. ≥80% after 500 cycles'),
       textField(record,'spec_supplier_safety','Supplier safety confirmation','Standards, test reports or certifications')
     ],
+    others:[
+      textField(record,'spec_kind','Product type','e.g. Key tag or desk stand'),
+      textField(record,'spec_material','Materials and finish'),
+      textField(record,'spec_dimensions','Dimensions and weight'),
+      textField(record,'spec_colours','Colours and variants'),
+      textField(record,'spec_features','Features and performance'),
+      textField(record,'spec_accessories','Included accessories'),
+      textField(record,'spec_certifications','Certifications and test requirements'),
+      textField(record,'spec_requirements','Other supplier requirements')
+    ],
     temperedglass:[
       selectField(record,'spec_glass_type','Glass type',['Clear / standard (2.5D)','Full-coverage / curved (3D, 5D, 9D, edge-to-edge)','UV glue (LOCA)','Privacy','Matte / anti-glare','Anti-blue light','Other']),
       textField(record,'spec_adhesive_thickness','Adhesive glue thickness','Supplier specification'),
@@ -494,7 +505,7 @@ function dashboard(){
   const flows = Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
   const remaining = incomplete.reduce((total, order) => total + order.count, 0);
-  const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇' };
+  const workflowIcons = { charger: 'ϟ', cable: '⌁', tws: '◉', neckband: '∩', powerbank: '▤', wiredheadset: '♫', battery: '▣', backcoverglass: '▱', temperedglass: '◇', others: '▦' };
   $('screen').innerHTML=`<div class="overview-dashboard">
 
   <section class="overview-hero" aria-labelledby="overview-title">
@@ -647,7 +658,7 @@ function bindPreviousProduct(form, record, series, updatePackaging, updateSticke
   if (!record) form.elements.template.addEventListener('change', lookup);
   model.addEventListener('input', () => { if (flag.value === 'yes') lookup(); });
   return fields => {
-    if (record || !source || fields.currency !== source.currency) return;
+    if (record || !source || source.template === 'others' || fields.currency !== source.currency) return;
     for (const k of [...packagingCostFields.map(([key]) => key), 'packaging_design','packaging_weight',
       'packaging_paper','packaging_uv','packaging_embossing','packaging_printing','packaging_hook']) {
       if (source[k] != null) (fields.packaging ??= {})[k] = source[k];
@@ -746,7 +757,10 @@ function setup(templateId,record=null){
   updateStickerEstimate();
   const customPackaging = form.querySelector('#customPackagingDetails');
   const updatePackaging = () => {
-    const showCustom = form.elements.packagingDetails.value === 'custom';
+    const supplierStandard = (record?.template || form.elements.template.value) === 'others';
+    form.elements.packagingDetails.closest('div').hidden = supplierStandard;
+    form.elements.packagingDetails.disabled = supplierStandard;
+    const showCustom = !supplierStandard && form.elements.packagingDetails.value === 'custom';
     form.querySelector('#customPackagingLabel').hidden = !showCustom;
     customPackaging.required = showCustom;
   };
@@ -774,6 +788,7 @@ function setup(templateId,record=null){
     $('setupTitle').textContent = template(category).title;
     $('setupSpecifications').innerHTML = technicalFields(category, null).join('');
     series.update(category);
+    updatePackaging();
     bindBudField();
   });
   bindBudField();
@@ -913,7 +928,7 @@ function renderWorkflowTasks(record, item = progress(record)) {
   for (const button of $('workflowTasks').querySelectorAll('[data-mark-section]')) {
     button.onclick = () => markSection(record, groups[button.dataset.markSection]);
   }
-  if (!remainingOnly) {
+  if (!remainingOnly && record.template !== 'others') {
     if (!packagingGroup) $('workflowTasks').insertAdjacentHTML('afterbegin', '<section class="packaging-selections" id="packagingSelections"><h3>Packaging selections</h3></section>');
     $('packagingSelections').append(costSection);
     $('packagingSelections').insertAdjacentHTML('beforeend', packingInvoicePanel(record));

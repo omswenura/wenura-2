@@ -319,6 +319,53 @@ for (const [category, flow] of Object.entries(api.templates)) {
     id: category + '-dispatch-' + key, number: start + index, label, section: title
   }));
 }
+// Supplier's standard packaging. Keep freight documents for shipment reconciliation.
+const otherStages = [
+  ['Selection & specifications', [
+    'Record the product type, model and preliminary selection decision',
+    'Record supplier, manufacturing country, minimum order quantity and quoted unit price',
+    'Confirm materials, dimensions, colours and key performance requirements',
+    'Check included accessories, operating instructions and applicable certifications',
+    'Obtain and attach product photographs'
+  ]],
+  ['Engineering & Boss approval', [
+    'Obtain a physical sample from the selected supplier',
+    'Submit the sample and specifications to engineering for quality testing',
+    'Obtain engineering approval and record the test results',
+    'Present the approved sample and quotation to Boss',
+    'Obtain Boss final product authorization'
+  ]],
+  ['Order confirmation', [
+    'Finalize quantities by model and destination',
+    'Communicate quantities and the required delivery date to the supplier',
+    'Negotiate the unit price, payment terms and production schedule',
+    'Obtain written supplier confirmation of the specifications, quantities, price and dispatch date'
+  ]],
+  ['Invoice & payment plan', [
+    'Request and attach the supplier invoice for this order',
+    'Verify supplier, models, quantities, specifications, currency, prices and total against the order',
+    'Submit the verified invoice to Boss',
+    'Obtain Boss invoice approval',
+    'Enter the approved invoice, instalments and due dates in the payment plan'
+  ]],
+  ['Mandatory warranty stickers', mandatoryStickers],
+  ['Final payment & shipment', [
+    'Confirm production is complete and the goods are ready for dispatch',
+    'Arrange payment to the supplier and record the payment in the payment plan',
+    'Request and attach the packing list for each shipment destination',
+    'Confirm the cargo address and shipping marks for each destination with Boss',
+    'Send shipping marks to the supplier only after receiving the packing list and completing payment',
+    'After dispatch, request and attach the cargo slip for each shipment',
+    'Compare each cargo slip with its packing list and verify models, quantities and destination'
+  ]]
+];
+const otherLabels = [];
+const otherSections = otherStages.map(([title, labels]) => {
+  const start = otherLabels.length + 1;
+  otherLabels.push(...labels);
+  return {title, start, end: otherLabels.length};
+});
+api.templates.others = make('OTHERS', 'v1.0 · Supplier standard', otherSections, otherLabels);
 // Keep the former 12-step sample flow available for existing local backups and tests.
 const legacyTasks=[['collect','Collect selected charger sample'],['appearance','Appearance'],['moq','Minimum order quantity (MOQ)'],['protocols','Charging protocols'],['price','Price & required quantity'],['certificate','Certificate'],['production','Production period'],['approval','Sample approved — hand over to company engineer'],['wattage','Actual wattage'],['comparison','Compare specifications with actual wattage'],['temperature','Temperature check'],['engineerProtocols','Protocol verification']];
 api.tasks=legacyTasks;

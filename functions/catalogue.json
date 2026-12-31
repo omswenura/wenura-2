@@ -3821,6 +3821,268 @@
           "other": "Other certification"
         }
       }
+    },
+    "others": {
+      "id": "others@v1",
+      "prefix": "OTH",
+      "definition": {
+        "title": "OTHERS",
+        "version": "v1.0 · Supplier standard",
+        "sections": [
+          {
+            "title": "Selection & specifications",
+            "start": 1,
+            "end": 5
+          },
+          {
+            "title": "Engineering & Boss approval",
+            "start": 6,
+            "end": 10
+          },
+          {
+            "title": "Order confirmation",
+            "start": 11,
+            "end": 14
+          },
+          {
+            "title": "Invoice & payment plan",
+            "start": 15,
+            "end": 19
+          },
+          {
+            "title": "Mandatory warranty stickers",
+            "start": 20,
+            "end": 25
+          },
+          {
+            "title": "Final payment & shipment",
+            "start": 26,
+            "end": 32
+          }
+        ],
+        "steps": [
+          {
+            "id": "others-1",
+            "number": 1,
+            "label": "Record the product type, model and preliminary selection decision",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "others-2",
+            "number": 2,
+            "label": "Record supplier, manufacturing country, minimum order quantity and quoted unit price",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "others-3",
+            "number": 3,
+            "label": "Confirm materials, dimensions, colours and key performance requirements",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "others-4",
+            "number": 4,
+            "label": "Check included accessories, operating instructions and applicable certifications",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "others-5",
+            "number": 5,
+            "label": "Obtain and attach product photographs",
+            "section": "Selection & specifications"
+          },
+          {
+            "id": "others-6",
+            "number": 6,
+            "label": "Obtain a physical sample from the selected supplier",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "others-7",
+            "number": 7,
+            "label": "Submit the sample and specifications to engineering for quality testing",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "others-8",
+            "number": 8,
+            "label": "Obtain engineering approval and record the test results",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "others-9",
+            "number": 9,
+            "label": "Present the approved sample and quotation to Boss",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "others-10",
+            "number": 10,
+            "label": "Obtain Boss final product authorization",
+            "section": "Engineering & Boss approval"
+          },
+          {
+            "id": "others-11",
+            "number": 11,
+            "label": "Finalize quantities by model and destination",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "others-12",
+            "number": 12,
+            "label": "Communicate quantities and the required delivery date to the supplier",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "others-13",
+            "number": 13,
+            "label": "Negotiate the unit price, payment terms and production schedule",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "others-14",
+            "number": 14,
+            "label": "Obtain written supplier confirmation of the specifications, quantities, price and dispatch date",
+            "section": "Order confirmation"
+          },
+          {
+            "id": "others-15",
+            "number": 15,
+            "label": "Request and attach the supplier invoice for this order",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "others-16",
+            "number": 16,
+            "label": "Verify supplier, models, quantities, specifications, currency, prices and total against the order",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "others-17",
+            "number": 17,
+            "label": "Submit the verified invoice to Boss",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "others-18",
+            "number": 18,
+            "label": "Obtain Boss invoice approval",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "others-19",
+            "number": 19,
+            "label": "Enter the approved invoice, instalments and due dates in the payment plan",
+            "section": "Invoice & payment plan"
+          },
+          {
+            "id": "others-20",
+            "number": 20,
+            "label": "Confirm warranty-sticker requirements and product quantity",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-21",
+            "number": 21,
+            "label": "Calculate stickers at order quantity × 1.04, rounded up",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-22",
+            "number": 22,
+            "label": "Arrange production with 1F134 WARRANTY STICKERS",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-23",
+            "number": 23,
+            "label": "Follow up warranty-sticker production",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-24",
+            "number": 24,
+            "label": "Confirm delivery to product manufacturer",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-25",
+            "number": 25,
+            "label": "Verify warranty stickers are affixed to products",
+            "section": "Mandatory warranty stickers"
+          },
+          {
+            "id": "others-26",
+            "number": 26,
+            "label": "Confirm production is complete and the goods are ready for dispatch",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-27",
+            "number": 27,
+            "label": "Arrange payment to the supplier and record the payment in the payment plan",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-28",
+            "number": 28,
+            "label": "Request and attach the packing list for each shipment destination",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-29",
+            "number": 29,
+            "label": "Confirm the cargo address and shipping marks for each destination with Boss",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-30",
+            "number": 30,
+            "label": "Send shipping marks to the supplier only after receiving the packing list and completing payment",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-31",
+            "number": 31,
+            "label": "After dispatch, request and attach the cargo slip for each shipment",
+            "section": "Final payment & shipment"
+          },
+          {
+            "id": "others-32",
+            "number": 32,
+            "label": "Compare each cargo slip with its packing list and verify models, quantities and destination",
+            "section": "Final payment & shipment"
+          }
+        ],
+        "category": "others",
+        "specifications": [
+          "spec_kind",
+          "spec_material",
+          "spec_dimensions",
+          "spec_colours",
+          "spec_features",
+          "spec_accessories",
+          "spec_certifications",
+          "spec_requirements"
+        ],
+        "packaging": [],
+        "document_types": {
+          "invoice": "Invoice",
+          "packing-list": "Packing List",
+          "photos": "Product photos",
+          "ce": "CE",
+          "ukca": "UKCA",
+          "rohs": "RoHS",
+          "fcc": "FCC",
+          "mfi": "Apple MFi",
+          "trcsl": "TRCSL Approval",
+          "sls": "SLS Mark",
+          "other": "Other certification",
+          "cargo-slip": "Cargo slip",
+          "test-report": "Engineering test report",
+          "quotation": "Quotation"
+        }
+      }
     }
   },
   "references": [

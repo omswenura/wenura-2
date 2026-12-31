@@ -397,5 +397,36 @@ window.WenuraSparkCatalogue = {
       "sls": "SLS Mark",
       "other": "Other certification"
     }
+  },
+  "others": {
+    "id": "others@v1",
+    "prefix": "OTH",
+    "specifications": [
+      "spec_kind",
+      "spec_material",
+      "spec_dimensions",
+      "spec_colours",
+      "spec_features",
+      "spec_accessories",
+      "spec_certifications",
+      "spec_requirements"
+    ],
+    "packaging": [],
+    "document_types": {
+      "invoice": "Invoice",
+      "packing-list": "Packing List",
+      "photos": "Product photos",
+      "ce": "CE",
+      "ukca": "UKCA",
+      "rohs": "RoHS",
+      "fcc": "FCC",
+      "mfi": "Apple MFi",
+      "trcsl": "TRCSL Approval",
+      "sls": "SLS Mark",
+      "other": "Other certification",
+      "cargo-slip": "Cargo slip",
+      "test-report": "Engineering test report",
+      "quotation": "Quotation"
+    }
   }
 };
