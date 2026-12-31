@@ -226,3 +226,16 @@ test('Overlong mixed receipts are blocked before submitting to Firebase',()=>{
   items.forEach((item,i)=>item.qty+=i);
   assert.equal(packReceipt({ref:'N1["WX19-01 - WX19-20",20,1,1,"Product"]',cartonData:JSON.stringify(items)}),null);
 });
+
+test('Dashboard totals count only remaining stock and keep six decimal precision',()=>{
+  const {warehouseSummary}=require('./public/stock');
+  assert.deepEqual(warehouseSummary([]),{cartons:0,cbm:0});
+  const lots=[{left:1900,boxes:4,volume:0.23},{left:0,boxes:0,volume:0},{left:1,boxes:1,volume:0.000001}];
+  assert.deepEqual(warehouseSummary(lots),{cartons:5,cbm:0.230001});
+  lots[0]={left:1500,boxes:3,volume:0.18};
+  assert.deepEqual(warehouseSummary(lots),{cartons:4,cbm:0.180001});
+  lots[0].volume=null;
+  assert.deepEqual(warehouseSummary(lots),{cartons:4,cbm:null});
+  lots[0].boxes=null;
+  assert.equal(warehouseSummary(lots).cartons,null);
+});

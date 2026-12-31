@@ -285,7 +285,7 @@ function validateDispatch(l,qty,boxes,volume,date){
   if(l.boxes!=null && (boxes>l.boxes || (qty===l.left)!==(boxes===l.boxes))) return 'Cartons must match the remaining stock. For repacking, reconcile cartons first.';
   if(l.volume!=null && (volume>l.volume || (qty===l.left)!==(volume===l.volume))) return 'Check the remaining CBM and quantity.';
 }
-if(typeof module!=='undefined') module.exports={packReceipt,saveMovement,applyBoxVolume,receiptVolume,cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
+if(typeof module!=='undefined') module.exports={warehouseSummary,packReceipt,saveMovement,applyBoxVolume,receiptVolume,cartonMetric,cartonMicros,cartonDefaults,cartonSum,pickedCartons,receiptPieces,shippingRange,warehouseSupplierNames,cartonPieces,cartonCBM,stockTotals,checkMovement,warehouseLots,validateDispatch,cartonRange,availableCartons,selectionCode,decodeCartons};
 
 function warehouseSupplierNames(...sources) {
   const names = new Map();
@@ -299,6 +299,51 @@ function warehouseSupplierNames(...sources) {
   }
   return [...names.values()].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
 }
+
+function warehouseSummary(lots){
+  const active=lots.filter(l=>l.left>0);
+  function sum(key,scale){
+    let total=0;
+    for(const lot of active){
+      const value=lot[key],units=Math.round(value*scale);
+      if(!Number.isFinite(value)||units<=0||units/scale!==value||!Number.isSafeInteger(total+units))return null;
+      total+=units;
+    }
+    return total/scale;
+  }
+  return {cartons:sum('boxes',1),cbm:sum('volume',1e6)};
+}
+
+let stockSummaryRequest=0;
+async function refreshWarehouseSummary(){
+  const card=document.getElementById('whSummary');
+  if(!card)return;
+  const request=++stockSummaryRequest;
+  const cartons=card.querySelector('[data-ctns]'),volume=card.querySelector('[data-cbm]');
+  const status=card.querySelector('small'),refresh=card.querySelector('button');
+  refresh.onclick=refreshWarehouseSummary;
+  refresh.disabled=true;
+  cartons.textContent=volume.textContent='—';
+  status.textContent='Checking stock…';
+  try{
+    if(!Workspace.connected)throw Error();
+    const [history,packing]=await Promise.all([Workspace.stockHistory(),Workspace.stockPacking()]);
+    if(request!==stockSummaryRequest)return;
+    const {lots}=warehouseLots(history,packing);
+    const totals=warehouseSummary(lots);
+    const format=(n,digits)=>n==null?'Incomplete':n.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:6});
+    cartons.textContent=format(totals.cartons,0);
+    volume.textContent=format(totals.cbm,3);
+    status.textContent=totals.cartons==null||totals.cbm==null?'Missing carton data · Check stock':'On hand · Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  }catch{
+    if(request===stockSummaryRequest)status.textContent=Workspace.connected?'Stock unavailable · Retry':'Offline · Reconnect to refresh';
+  }finally{
+    if(request===stockSummaryRequest)refresh.disabled=false;
+  }
+}
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&document.querySelector('#workspaceApp:not([hidden]) .overview-dashboard'))refreshWarehouseSummary();
+});
 
 async function showNansha(message=''){
   highlightNavigation('stock');

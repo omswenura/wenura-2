@@ -502,6 +502,7 @@ function highlightNavigation(key) {
 
 function dashboard(){
   highlightNavigation('dashboard');
+  void refreshWarehouseSummary();
   const flows = Object.entries(Workflow.templates);
   const incomplete = state.records.map(record => ({ record, count: progress(record).remaining.length })).filter(order => order.count);
   const remaining = incomplete.reduce((total, order) => total + order.count, 0);

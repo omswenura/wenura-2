@@ -8,7 +8,7 @@
   <title>Wenura · Purchasing Control</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=77">
+  <link rel="stylesheet" href="style.css?v=91">
   <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -73,7 +73,12 @@
     <div class="overviewTools">
   <section class="nansha-feature" aria-labelledby="nansha-title">
     <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 21V8l10-5 10 5v13H2ZM6 21V10h12v11M6 14h12M6 17.5h12"/></svg>
-    <div><h2 id="nansha-title">Nansha Warehouse</h2><p><span>Stock</span><span>↙ Inbound</span><span>↗ Outbound</span><span>History</span></p></div>
+    <div><h2 id="nansha-title">Nansha Warehouse</h2></div>
+    <div id="whSummary" aria-live="polite" aria-label="Warehouse stock on hand">
+      <div><span>Cartons · CTNs</span><strong data-ctns>—</strong></div>
+      <div><span>Volume · CBM (m³)</span><strong data-cbm>—</strong></div>
+      <footer><small>Checking stock…</small><button type="button" aria-label="Refresh warehouse totals">↻ Refresh</button></footer>
+    </div>
     <button type="button" class="primary" data-view="stock" aria-label="Open Nansha Warehouse">Open <span aria-hidden="true">→</span></button>
   </section>
     <section id="paymentBar" class="completion-panel"></section></div><dialog id="paymentDesk"></dialog><dialog id="paymentOrder" aria-labelledby="paymentOrderTitle"></dialog>
@@ -101,9 +106,9 @@
   <script src="offline-vault.js"></script>
   <script src="workspace-api.js"></script>
   <script src="workspace.js?v=76"></script>
-  <script src="stock.js?v=87"></script>
+  <script src="stock.js?v=91"></script>
   <script src="payments.js?v=77"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=91"></script>
   <script src="pwa.js"></script>
 </body>
 </html>
