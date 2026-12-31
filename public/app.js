@@ -210,7 +210,27 @@ function documentTargets(record) {
   }));
 }
 
-const documentTypeLabel = (record, file) => record.workflow?.document_types?.[file.category] || file.category;
+const packingInvoicePrefix = '[Packing invoice] ';
+const isPackingInvoice = file => file.category === 'invoice' && file.original_name?.startsWith(packingInvoicePrefix);
+const documentTypeLabel = (record, file) => isPackingInvoice(file) ? 'Packing invoice' : record.workflow?.document_types?.[file.category] || file.category;
+
+function packingInvoicePanel(record) {
+  const targets = documentTargets(record);
+  const label = (name, target) => esc((target?.model ? target.model + ' · ' : targets.length ? 'Shared · ' : '') + name.slice(packingInvoicePrefix.length));
+  const saved = (record.attachments || []).filter(isPackingInvoice).map(file =>
+    `<li>${label(file.original_name, file.series_item)} ${viewDocumentButton(record, file)}
+      <button type="button" class="secondary" data-document-download="${esc(file.id)}" ${Workspace.connected ? '' : 'disabled'}>Download</button></li>`);
+  const pending = Workspace.queued(record.id).filter(item => item.kind === 'document' &&
+    item.command.category === 'invoice' && item.command.name.startsWith(packingInvoicePrefix))
+    .map(({command}) => `<li>${label(command.name, command.series_item)} · Pending sync</li>`);
+  return `<section class="document-panel"><h4>Packing invoice</h4>
+    <p>Private · Up to 10 MiB per file · Also available in Product documents</p>
+    ${targets.length ? `<label for="packingTarget">Upload for</label><select id="packingTarget">
+      <option value="">Entire series</option>${targets.map(t => `<option value="${esc(t.ref)}">${esc(t.label)}</option>`).join('')}</select>` : ''}
+    <label for="packingFiles">Choose packing invoice files</label><input type="file" id="packingFiles" multiple>
+    <button type="button" class="primary" data-action="upload-packing" ${Workspace.canQueue ? '' : 'disabled'}>${Workspace.connected ? 'Upload' : 'Queue'} packing invoice</button>
+    <ul>${saved.concat(pending).join('')}</ul></section>`;
+}
 
 function viewDocumentButton(record, file) {
   return `<button type="button" class="secondary" data-document-view="${esc(file.id)}" data-document-order="${esc(record.id)}"
@@ -896,6 +916,7 @@ function renderWorkflowTasks(record, item = progress(record)) {
   if (!remainingOnly) {
     if (!packagingGroup) $('workflowTasks').insertAdjacentHTML('afterbegin', '<section class="packaging-selections" id="packagingSelections"><h3>Packaging selections</h3></section>');
     $('packagingSelections').append(costSection);
+    $('packagingSelections').insertAdjacentHTML('beforeend', packingInvoicePanel(record));
   }
 }
 
@@ -1286,12 +1307,12 @@ async function openOrderDetails(record) {
   await Workspace.remember(record);
 }
 
-async function queueDocuments(record) {
-  const split = $('uploadMode')?.value === 'split';
-  const inputs = split ? [...$('shipmentFiles').querySelectorAll('input')] : [$('documentFiles')];
+async function queueDocuments(record, packing = false) {
+  const split = !packing && $('uploadMode')?.value === 'split';
+  const inputs = split ? [...$('shipmentFiles').querySelectorAll('input')] : [$(packing ? 'packingFiles' : 'documentFiles')];
   const files = inputs.flatMap(input => [...input.files].map(file => {
-    const category = split ? input.dataset.category : $('documentType').value;
-    const prefix = split ? `[${input.dataset.warehouse}] ${record.workflow.document_types[category]} - ` : '';
+    const category = packing ? 'invoice' : split ? input.dataset.category : $('documentType').value;
+    const prefix = packing ? packingInvoicePrefix : split ? `[${input.dataset.warehouse}] ${record.workflow.document_types[category]} - ` : '';
     return { file, category, name: prefix + file.name };
   }));
   if (!files.length) throw new Error('Choose at least one file.');
@@ -1301,7 +1322,7 @@ async function queueDocuments(record) {
   if (Workspace.queuedDocumentBytes + files.reduce((total, {file}) => total + file.size, 0) > 41943040) {
     throw new Error('The document queue holds up to 40 MiB. Sync queued files before adding more.');
   }
-  const targetId = $('documentTarget')?.value;
+  const targetId = $(packing ? 'packingTarget' : 'documentTarget')?.value;
   const target = targetId && documentTargets(record).find(item => item.ref === targetId);
   if (targetId && !target) throw new Error('This series item has changed. Reopen the order and select the upload target again.');
   const series_item = target && { ref: target.ref, revision: target.revision, position: target.position, model: target.model };
@@ -1560,8 +1581,8 @@ document.body.addEventListener('click', event => {
       window.scrollTo({top:0,behavior:'instant'});
     }
     else void Workspace.run(() => { throw new Error('Connect to the internet to create or edit purchase order details.'); });
-  } else if (record && action === 'upload-documents') {
-    void Workspace.run(() => queueDocuments(record));
+  } else if (record && (action === 'upload-documents' || action === 'upload-packing')) {
+    void Workspace.run(() => queueDocuments(record, action === 'upload-packing'));
   } else if (record && (trigger.dataset.documentDownload || trigger.dataset.documentRemove)) {
     void Workspace.run(() => manageDocument(record, trigger));
   } else if (record && ['complete-product', 'reopen-product', 'delete-record'].includes(action)) {
