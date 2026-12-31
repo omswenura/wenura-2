@@ -305,3 +305,5 @@
 .paySupplierTotals b{display:block;color:#17314a;font-size:14px;font-variant-numeric:tabular-nums}
 .paySupplierTotals span:first-child b{font-size:16px;color:#075c54}
 #paymentBar .paySupplier .payRow{margin:0;border:0;border-top:1px solid #daE7e8;border-radius:0;padding:8px 12px;font-size:13px;overflow-wrap:anywhere}
+
+#workspaceApp:has(#wh) .overviewTools {display:none}
