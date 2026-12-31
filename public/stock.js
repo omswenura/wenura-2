@@ -123,18 +123,18 @@ function pickedCartons(lot,chosen){
   if(!chosen.length||items.length!==chosen.length)throw Error('Check the selected carton numbers.');
   return items;
 }
-// Keep small mixed receipts within the original movement fields. Larger
-// ranges retain the existing extended format. Never discard carton data.
+// Live Firestore permits eight fields and a reference of up to 120 characters.
 function packReceipt(move){
   if(!move.cartonData)return move;
   const data=JSON.parse(move.ref.slice(2)),items=JSON.parse(move.cartonData);
-  const base=[move.qtyStandard||items[0].qty,move.microsStandard||items[0].micros];
+  const base=[move.qtyStandard||cartonMetric(items,'qty').standard||items[0].qty,
+    move.microsStandard||cartonMetric(items,'micros').standard||items[0].micros];
   const packed=[...base];
   items.forEach(({qty,micros},i)=>{
     if(qty!==base[0]||micros!==base[1])packed.push(i,qty,micros);
   });
   const ref='N1'+JSON.stringify([...data,packed,move.qtyStandard||0,move.microsStandard||0]);
-  if(ref.length>120)return move;
+  if(ref.length>120)return null;
   const {cartonData,qtyStandard,microsStandard,...plain}=move;
   return {...plain,ref};
 }
@@ -744,9 +744,11 @@ async function showNansha(message=''){
         m.cartonData=JSON.stringify(breakdown());
         for(const key of ['qtyStandard','microsStandard'])if($(key).value)m[key]=Number($(key).value);
       }
+      const move=packReceipt(m);
       error.textContent= !/^[A-Z0-9][A-Z0-9._-]{0,79}$/.test(sku)?'Use letters, digits, periods, underscores or hyphens in the SKU.':
         !x.mark||!x.party||(!out&&!x.description)?'Enter all required details.':
         !(volume>0)?'Check the carton count and total CBM.':
+        !move?'Carton details exceed the 120-character storage limit. Shorten the description or enter smaller shipping ranges. Nothing was submitted.':
         m.ref.length>120?'Shorten the shipping mark or description.':
         (out&&validateDispatch(l,qty,boxes,volume,x.date))||
         (records.some(r=>r.kind===m.kind&&r.sku===sku&&r.mark.toUpperCase()===x.mark.toUpperCase()&&r.party.toUpperCase()===x.party.toUpperCase()&&r.date===x.date&&(!out||r.source===l.id))?'This shipping mark already exists for this product and date. Check History.':'')||
@@ -754,7 +756,6 @@ async function showNansha(message=''){
       if(error.textContent)return;
       const summary=[m.kind+' · '+m.date+' · '+sku,out?l.description:x.description,out?l.supplier:x.party,out?'From '+(chosen.length?chosen.join(', '):l.mark||'—')+' to '+x.party+' · '+x.method:'Receipt',x.mark+' · '+x.packing,...(individual&&entries.length<=12?breakdown().map(item=>item.name+' · '+item.qty+' pcs · '+item.micros/1e6+' m³'):[]),boxes+' cartons · '+qty+' pcs · '+volume+' m³','SKU balance '+m.before+' → '+(m.before+(out?-qty:qty))+' pcs','Save permanent entry?'].join('\n');
       if(!confirm(summary))return;
-      const move=packReceipt(m);
       const key=JSON.stringify({...move,id:null});
       const retry=attempts.has(key);
       if(retry)move.id=attempts.get(key);

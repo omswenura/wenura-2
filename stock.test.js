@@ -195,6 +195,7 @@ test('Four-carton receipt round trips through the original warehouse movement sc
   const move=packReceipt({...receipt,id:'one',qty:1900,before:0,microsStandard:60000,
     ref:'N1'+JSON.stringify(['WX19-07 - WX19-10',4,0.23,1,'WITH BUDS']),cartonData:JSON.stringify(items)});
   assert.ok(move.ref.length<=120);assert.equal(move.cartonData,undefined);
+  assert.deepEqual(Object.keys(move).sort(),['before','date','id','kind','party','qty','ref','sku']);
   const history=[];
   const api={stockHistory:async()=>history,postStock:async m=>{history.push(m);throw Error('lost response')}};
   await saveMovement(api,move);
@@ -217,4 +218,11 @@ test('Rejected saves can retry safely without duplicating stock',async()=>{
   await saveMovement(api,move,true);
   await assert.rejects(saveMovement(api,{...move,id:'other'},true),/already appears/);
   assert.equal(history.length,1);
+});
+
+test('Overlong mixed receipts are blocked before submitting to Firebase',()=>{
+  const {packReceipt,cartonDefaults}=require('./public/stock');
+  const items=cartonDefaults('WX19-01 - WX19-20',2000,1);
+  items.forEach((item,i)=>item.qty+=i);
+  assert.equal(packReceipt({ref:'N1["WX19-01 - WX19-20",20,1,1,"Product"]',cartonData:JSON.stringify(items)}),null);
 });
