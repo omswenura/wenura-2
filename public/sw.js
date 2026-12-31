@@ -1,7 +1,7 @@
-const VERSION = 'wenura-private-v99';
+const VERSION = 'wenura-private-v100';
 const CACHE = VERSION + ':' + self.registration.scope;
 const ASSETS = [
-  'icons/depot.svg','icons/wallet.svg','index.html','style.css?v=96','mobile.css?v=99','workflow.js','app.js?v=97','payments.js?v=95','stock.js?v=92','pwa.js','oms.png','onesam.png','x-pert.png',
+  'icons/depot.svg','icons/wallet.svg','index.html','style.css?v=96','mobile.css?v=100','workflow.js','app.js?v=97','payments.js?v=95','stock.js?v=92','pwa.js','oms.png','onesam.png','x-pert.png',
   'oms-collection.jpg',
   'workspace-config.js','offline-vault.js','workspace-api.js','workspace.js?v=94',
   'spark-catalogue.js','private-drive.js','spark-workspace.js?v=76','product-series.js',

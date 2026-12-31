@@ -257,6 +257,18 @@ body:has(.overview-dashboard) main>header{display:none}
 .overview-reference-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border:1px solid #e4e2e5;border-radius:12px;background:#ededf0}
 .overview-reference-card p{margin:3px 0 0;color:#55545a;font-size:12px}
 .overview-dashboard :focus-visible{outline:3px solid #be0025;outline-offset:3px}
+@media(min-width:951px){
+  .overview-hero-copy{gap:16px;padding-block:20px}
+  .overview-oms{width:clamp(120px,10.5vw,166px)}
+  .overview-hero h1{font-size:clamp(25px,2.6vw,44px)}
+  .overview-hero .overview-create{min-height:44px;font-size:13px;padding-block:6px}
+  .overview-hero-photo{width:78%}
+  .overview-showcase{mask-image:linear-gradient(90deg,transparent,#000 29%)}
+  .overview-totals{padding-block:13px}
+  .overview-totals dd{font-size:23px}
+  .overview-totals svg{width:28px;height:28px}
+  .overview-brands img{max-height:40px;object-fit:contain}
+}
 @media(max-width:1100px){.overview-workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
   .overview-dashboard{gap:18px}
