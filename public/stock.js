@@ -324,7 +324,7 @@ async function refreshWarehouseSummary(){
   refresh.onclick=refreshWarehouseSummary;
   refresh.disabled=true;
   cartons.textContent=volume.textContent='—';
-  status.textContent='Checking stock…';
+  status.textContent='Checking…';
   try{
     if(!Workspace.connected)throw Error();
     const [history,packing]=await Promise.all([Workspace.stockHistory(),Workspace.stockPacking()]);
@@ -334,7 +334,7 @@ async function refreshWarehouseSummary(){
     const format=(n,digits)=>n==null?'Incomplete':n.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:6});
     cartons.textContent=format(totals.cartons,0);
     volume.textContent=format(totals.cbm,3);
-    status.textContent=totals.cartons==null||totals.cbm==null?'Missing carton data · Check stock':'On hand · Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    status.textContent=totals.cartons==null||totals.cbm==null?'Missing carton data · Check stock':'Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   }catch{
     if(request===stockSummaryRequest)status.textContent=Workspace.connected?'Stock unavailable · Retry':'Offline · Reconnect to refresh';
   }finally{

@@ -308,15 +308,36 @@
 
 #workspaceApp:has(#wh) .overviewTools {display:none}
 
-/* Stock on hand, kept distinct from the adjacent payment plan */
-.overviewTools .nansha-feature #whSummary{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;min-width:0}
-#whSummary>div{padding:9px 12px;background:#fff5f7;border-radius:10px;border:1px solid #f6dce3;min-width:0}
-#whSummary>div+div{background:#f1f7fc;border-color:#deebf6}
-#whSummary span{display:block;font-size:12px;font-weight:650;color:#4e5a6a}
-#whSummary strong{display:block;color:#a40b37;font-size:clamp(19px,2.3vw,27px);font-weight:750;letter-spacing:-.03em;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#whSummary>div+div strong{color:#164c75}
-#whSummary footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:5px 0 -4px;padding:0;border:none;background:none}
-#whSummary small{font-size:11px;color:#59697b}
-#whSummary button{background:none;color:#a40b37;font-size:12px;font-weight:650;padding:5px;min-height:28px;border:none;cursor:pointer;white-space:nowrap}
-#whSummary button:hover{text-decoration:underline}
-@media(max-width:520px){#whSummary>div{padding:8px}#whSummary span{font-size:11px}.overviewTools .nansha-feature #whSummary{column-gap:6px}}
+/* Compact overview cards */
+#workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar) {
+  min-height:88px;padding:12px 14px;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;
+  border-radius:15px;box-shadow:0 3px 10px #20365308;
+}
+#workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature>svg,.walletArt){
+  width:42px;height:42px;padding:9px;border-radius:13px;
+}
+#workspaceApp:has(.overview-dashboard) .overviewTools button.primary{border-radius:20px;padding:0 12px}
+#whSummary{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin-top:5px;min-width:0}
+#whSummary>div{display:flex;gap:5px;align-items:baseline;min-width:0}
+#whSummary>div+div{border-left:1px solid #e3dce0;padding-left:12px}
+#whSummary span{font-size:11px;font-weight:700;letter-spacing:.04em;color:#536175}
+#whSummary strong{font-family:inherit;font-size:21px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;color:#ae0937;letter-spacing:-.03em;overflow-wrap:anywhere}
+#whSummary>div+div strong{color:#185779}
+#whSummary footer{display:flex;align-items:center;gap:3px;padding:0;margin:0;background:none;border:0}
+#whSummary small{font-size:11px;color:#526174}
+#whSummary button{display:grid;place-items:center;color:#a30d37;background:#fff0f4;width:26px;height:26px;min-height:26px;border:none;border-radius:50%;padding:0;cursor:pointer}
+#whSummary button:hover{background:#ffdce6}
+#whSummary button:disabled{opacity:.5}
+#workspaceApp:has(.overview-dashboard) #paymentBar .payStrip summary span{line-height:1.45}
+#workspaceApp:has(.overview-dashboard) #paymentBar .payStrip summary em{font-size:11px}
+@container(max-width:850px){
+  #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar){gap:8px;padding:10px}
+  #whSummary{column-gap:8px}#whSummary>div+div{padding-left:8px}
+}
+@container(max-width:425px){
+  #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature,#paymentBar){grid-template-columns:34px minmax(0,1fr) auto}
+  #workspaceApp:has(.overview-dashboard) .overviewTools :is(.nansha-feature>svg,.walletArt){width:34px;height:34px;padding:7px}
+  #whSummary strong{font-size:17px}
+  #workspaceApp:has(.overview-dashboard) .overviewTools button.primary{padding:0 8px}
+  .overviewTools .nansha-feature h2{font-size:14px}
+}
